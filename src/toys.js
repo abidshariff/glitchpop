@@ -1032,7 +1032,7 @@ export const TOYS = [
     build: buildPass, duration: 12, price: 5, plateHeight: 126, demoHeight: 110, thumb: { cy: 30, h: 76, t: 0 } },
   { id: 'katana', name: 'Dragonite Katana', short: 'Katana',
     tag: '', blurb: '',
-    build: buildKatana, duration: 7, price: 12, plateHeight: 132, demoHeight: 110, thumb: { cy: 150, h: 340, t: 0 } },
+    build: buildKatana, duration: 7, price: 12, plateHeight: 132, demoHeight: 110, thumb: { cy: 150, h: 340, t: 0, cx: 40 } },
   { id: 'ghosts', name: 'Slinky Ghosts', short: 'Slinky Ghosts',
     tag: '', blurb: '',
     build: buildGhosts, duration: 6, price: 3, plateHeight: 124, demoHeight: 110, thumb: { cy: 37, h: 92, t: 0 } },

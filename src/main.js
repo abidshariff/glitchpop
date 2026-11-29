@@ -129,7 +129,7 @@ async function makeThumb(meta) {
   const f = new THREE.DirectionalLight(0xffffff, 0.7); f.position.set(-250, 50, 300); sc.add(f);
   const toy = await meta.build(); sc.add(toy.root); toy.update(meta.thumb.t, false);
   const d = (meta.thumb.h * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
-  cam.position.set(0, meta.thumb.cy + 8, d); cam.lookAt(0, meta.thumb.cy, 0);
+  const cx = meta.thumb.cx ?? 0; cam.position.set(cx, meta.thumb.cy + 8, d); cam.lookAt(cx, meta.thumb.cy, 0);   // cx nudges lopsided icons into the middle
   r.render(sc, cam); const url = r.domElement.toDataURL('image/png'); r.dispose(); r.forceContextLoss(); return url;
 }
 const thumbs = await Promise.all(TOYS.map(makeThumb));
