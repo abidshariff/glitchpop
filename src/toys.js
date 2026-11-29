@@ -984,6 +984,70 @@ async function buildOcto() {
   };
 }
 
+async function buildDragon() {
+  // A baby dragon lying flat (modelled from photos, no 3MF): the head, body and tail wiggle gently.
+  const RED = 0xe0243a, BLACK = 0x17171b, WHITE = 0xf6f1ea;
+  const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.03 });
+  const bodyM = M(RED), spikeM = M(BLACK), hornM = M(WHITE);
+  const ell = (rx, ry, rz, mat, seg = 28) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)), mat); m.scale.set(rx, ry, rz); return m; };
+  const cone = (r, h, mat, seg = 12) => new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat);
+  const at = (o, x, y, z) => (o.position.set(x, y, z), o);
+  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin);
+  spin.position.y = 34; root.rotation.x = 0.42;   // lifted into the middle of the frame and tipped to show the back
+  const torso = new THREE.Group(); spin.add(torso);   // pivots at the shoulders
+  torso.add(at(ell(25, 17, 30, bodyM), 0, 17, 0));
+  // spine spikes along the back
+  for (let k = 0; k < 5; k++) torso.add(at(cone(2.6, 6, spikeM, 8), 0, 32 - k * 0.3, 20 - k * 11));
+  // wings: flat red cones folded up and back
+  for (const sd of [-1, 1]) {
+    const w = cone(12, 27, bodyM, 14); w.scale.z = 0.28; w.position.set(sd * 20, 34, -10); w.rotation.set(-0.25, 0, -sd * 0.5); torso.add(w);
+    // legs: shoulder and hip, each with white toes
+    for (const [lz, front] of [[14, 1], [-16, 0]]) {
+      const leg = new THREE.Group(); leg.position.set(sd * 24, 9, lz); leg.rotation.y = sd * (front ? -0.45 : 0.55); torso.add(leg);
+      const up = new THREE.Mesh(new THREE.CapsuleGeometry(7.5, 7, 6, 14), bodyM); up.rotation.z = Math.PI / 2; up.position.x = sd * 7; leg.add(up);
+      for (const dz of [-4.5, 0, 4.5]) leg.add(at(ell(2.8, 2.6, 3.2, hornM, 10), sd * 18, -3.4, dz));
+    }
+  }
+  // head: round and chunky with white horns, black eyes and cheek spikes
+  const neck = new THREE.Group(); neck.position.set(0, 18, 26); torso.add(neck);
+  const head = new THREE.Group(); neck.add(head);
+  head.add(at(ell(25, 21, 23, bodyM, 32), 0, 1, 14));
+  head.add(at(ell(17, 9, 12, bodyM, 24), 0, -8, 30));      // snout
+  for (const sd of [-1, 1]) {
+    const h = cone(5.5, 17, hornM, 14); h.position.set(sd * 17, 20, 6); h.rotation.z = -sd * 0.55; h.rotation.x = -0.2; head.add(h);
+    head.add(at(ell(3.5, 4.5, 3.5, spikeM, 12), sd * 13.5, 3, 31));                      // eyes
+    for (let k = 0; k < 3; k++) head.add(at(cone(2.4, 6, spikeM, 8), sd * 24, 6 - k * 5, 12 - k * 1.5));   // cheek spikes
+  }
+  // tail: a chain of segments that each swing a little behind the one before
+  const tail = []; let parent = torso;
+  const N = 6;
+  for (let k = 0; k < N; k++) {
+    const g = new THREE.Group(); g.position.set(0, k === 0 ? 14 : 0, k === 0 ? -26 : -12.5); parent.add(g);
+    const r = 14 - k * 1.9;
+    g.add(at(ell(r, r * 0.85, 11, bodyM, 20), 0, k === 0 ? 0 : 0, -5));
+    if (k < N - 1) g.add(at(cone(2.3, 5.5, spikeM, 8), 0, r * 0.85 + 1.5, -5));
+    tail.push(g); parent = g;
+  }
+  { const tip = cone(4, 14, bodyM, 12); tip.rotation.x = -Math.PI / 2; tip.position.z = -22; parent.add(tip); }
+  const base = -0.55;
+  const css = n => '#' + n.toString(16).padStart(6, '0');
+  const v = (r, k, w, accent) => ({ accent, swatch: [css(r), css(k)], colors: { body: r, spike: k, horn: w } });
+  return {
+    root, spin, mats: [bodyM, spikeM, hornM], roles: { body: bodyM, spike: spikeM, horn: hornM },
+    swatchShape: 'wide',
+    variants: [v(RED, BLACK, WHITE, '#ff5a6a')],
+    natural: 142, anim: 142, animCentre: 45,
+    update(s, animated) {
+      if (!animated) { spin.rotation.y = base; torso.rotation.set(0, 0, 0); neck.rotation.set(0, 0, 0); tail.forEach(g => g.rotation.set(0, 0, 0)); return; }
+      const w = 2 * Math.PI / 3;                                           // one wiggle every 3 s, loops every 6 s
+      spin.rotation.y = base + 0.45 * Math.sin(s * 2 * Math.PI / 6);
+      torso.rotation.y = 0.07 * Math.sin(w * s);
+      neck.rotation.y = 0.2 * Math.sin(w * s + 0.9); neck.rotation.x = 0.06 * Math.sin(2 * w * s);
+      tail.forEach((g, k) => { g.rotation.y = 0.3 * Math.sin(w * s - 0.55 * k - 0.4) * (0.6 + 0.12 * k); });
+    },
+  };
+}
+
 // Names shown in the cart for each colour option (same order as the swatch buttons)
 export const COLOR_NAMES = {
   wand: ['Black & Green', 'Black & White', 'White & Black'],
@@ -993,6 +1057,7 @@ export const COLOR_NAMES = {
   ice: ['Black & Pink', 'Red & White'],
   octo: ['Red Octopus', 'Blue Octopus', 'With handle · Red on Blue', 'With handle · Black, White & Red'],
   alien: ['Green'],
+  dragon: ['Red'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
   pass: ['Black & White', 'Black', 'White'],
@@ -1045,4 +1110,7 @@ export const TOYS = [
   { id: 'octo', name: 'Mini Octopus Wand', short: 'Octopus Wand',
     tag: '', blurb: '',
     build: buildOcto, duration: 12, price: 5, plateHeight: 128, demoHeight: 110, thumb: { cy: 70, h: 150, t: 0 } },
+  { id: 'dragon', name: 'Baby Dragon', short: 'Baby Dragon',
+    tag: '', blurb: '',
+    build: buildDragon, duration: 6, price: 5, plateHeight: 112, demoHeight: 90, thumb: { cy: 52, h: 120, t: 0 } },
 ];
