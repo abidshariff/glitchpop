@@ -390,7 +390,7 @@ async function buildSpiral() {
     roles: { inner: inner.material, shell: shell.material },
     swatchShape: 'wide',
     variants: [v(BK, RD, '#ff6a4d'), v(BK, BK, '#8a8f9c'), v(WH, WH, '#c9cfdc'), v(RD, RD, '#ff6a4d'), v(BK, WH, '#c9cfdc')],
-    natural: 165.4, anim: 165.4, animCentre: 78,
+    natural: 156, anim: 156, animCentre: 78,
     update(s, animated) {
       const t = animated ? ((s % LOOP_S) + LOOP_S) % LOOP_S : 0;
       // rest -> the inner spiral screws up and out through the shell (one full 360° twist) -> hovers -> screws back through -> rest
@@ -956,7 +956,7 @@ async function buildOcto() {
     swatchShape: 'wide',
     variants: [v(RED, NEON, NEON, NEON, '#ff5a5f'), v(BLUE, NEON, NEON, NEON, '#5b8cff'),
       v(RED, SKY, LIME, WHITE, '#ff5a5f', { handle: true }), v(RED, WHITE, BLACK, WHITE, '#ff5a5f', { handle: true })],
-    natural: 156, anim: 156, animCentre: MID,
+    natural: 165.4, anim: 165.4, animCentre: MID,
     update(s, animated) {
       const hm = !!this.variants[this.selected ?? 0]?.handle, L = hm ? LAY.handle : LAY.plain, SLIDE_MIN = L.lo, SLIDE_MAX = L.hi;
       if (mode !== hm) { mode = hm; plain.visible = !hm; hg.visible = hm; model.position.y = -L.mid; flipG.position.y = L.mid; spin.scale.setScalar(hm ? 1 : 1.05); }

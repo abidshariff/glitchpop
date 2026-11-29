@@ -292,7 +292,7 @@ function frame() {
     // small / portrait screens: colours sit in a row above the price bar instead of down the side, so nothing can overlap
     const rowUI = innerWidth < 900 || innerHeight < 620;
     const narrowUI = innerWidth < 520, BUY_TOP = innerHeight - (narrowUI ? 108 : 84), SW_TOP = BUY_TOP - 62;
-    const R0 = titleTop + infoEl.offsetHeight + 26, R1 = rowUI ? SW_TOP - 18 : innerHeight - 112;
+    const R0 = titleTop + infoEl.offsetHeight + 26, R1 = rowUI ? SW_TOP - 18 : innerHeight - (innerHeight > 1100 ? 200 : 150);   // tall screens (iPad Pro): keep clear of the buy bar
     cam.position.set(0, narrow ? 190 : 120, narrow ? 640 : 430); cam.lookAt(0, 62, 0);
     const proj = yy => (1 - new THREE.Vector3(0, yy, 0).project(cam).y) / 2 * innerHeight;
     cam.zoom = 1; cam.clearViewOffset(); cam.updateProjectionMatrix();
