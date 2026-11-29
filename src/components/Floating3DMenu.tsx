@@ -23,7 +23,8 @@ export interface Floating3DMenuProps {
   doorOpen?: boolean;
 }
 
-const W = 300;         // printer width (px)
+const W_NARROW = 300; // printer width (px) for the list layout / a few products
+const W_WIDE = 470;   // wider printer with five icons per tray
 const D = 190;         // printer depth (px)
 const SLOT_LIST = 66;       // height of one tray bay
 const HEAD = 84;       // printer head zone above the trays (gantry, toolhead, vent)
@@ -44,7 +45,8 @@ const face = (extra: CSSProperties): CSSProperties => ({ position: 'absolute', p
  */
 export function Floating3DMenu({ items, activeIndex, onSelect, className = '', minSlots = 7, layout = 'list', busy = false, doorOpen = false }: Floating3DMenuProps) {
   const grid = layout === 'grid';
-  const cols = items.length > 6 ? 3 : 2;   // more products -> three icons per tray, so everything stays visible
+  const cols = items.length > 6 ? 5 : 2;   // many products -> five icons per tray, so everything stays visible
+  const W = cols > 2 ? W_WIDE : W_NARROW;
   const SLOT = grid ? 88 : SLOT_LIST;
   const reduce = useReducedMotion() ?? false;
   const slots = grid ? Math.max(minSlots, Math.ceil(items.length / cols)) : Math.max(minSlots, items.length);   // trays rendered (extra ones scroll)
@@ -254,7 +256,7 @@ function PrintBed() {
 function Bay({ idx, item, lit: litProp, reduce, ready, onSelect, slot, grid = false, cols = 2, busy = false }: { idx: number; ready: boolean; item: MenuItem; lit: boolean; reduce: boolean; onSelect: () => void; slot: number; grid?: boolean; cols?: number; busy?: boolean }) {
   const [hv, setHv] = useState(false);
   const lit = litProp || (grid && hv && ready && !busy);
-  const img = grid ? (cols > 2 ? 62 : 72) : 54;
+  const img = grid ? (cols > 2 ? 64 : 72) : 54;
   return (
     <motion.button
       type="button"
