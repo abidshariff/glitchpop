@@ -955,7 +955,7 @@ async function buildOcto() {
     groups: [{ label: 'Without handle', price: 5 }, { label: 'With handle', price: 6 }], selected: 0,
     swatchShape: 'wide',
     variants: [v(RED, NEON, NEON, NEON, '#ff5a5f'), v(BLUE, NEON, NEON, NEON, '#5b8cff'),
-      v(RED, SKY, LIME, WHITE, '#ff5a5f', { handle: true }), v(RED, BLACK, BLACK, WHITE, '#ff5a5f', { handle: true, legs: WHITE })],
+      v(RED, SKY, LIME, WHITE, '#ff5a5f', { handle: true }), v(RED, WHITE, BLACK, WHITE, '#ff5a5f', { handle: true })],
     natural: 156, anim: 156, animCentre: MID,
     update(s, animated) {
       const hm = !!this.variants[this.selected ?? 0]?.handle, L = hm ? LAY.handle : LAY.plain, SLIDE_MIN = L.lo, SLIDE_MAX = L.hi;
@@ -991,7 +991,7 @@ export const COLOR_NAMES = {
   star: ['Red', 'Orange', 'Green'],
   donut: ['Orange', 'Pink', 'Green', 'Brown'],
   ice: ['Black & Pink', 'Red & White'],
-  octo: ['Red Octopus', 'Blue Octopus', 'With handle · Red on Blue', 'With handle · Red, Black & White'],
+  octo: ['Red Octopus', 'Blue Octopus', 'With handle · Red on Blue', 'With handle · Black, White & Red'],
   alien: ['Green'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
