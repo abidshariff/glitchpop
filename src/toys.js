@@ -865,9 +865,9 @@ async function buildIce() {
         const r = t - T_UP;                                                                             // landed: a small squash-and-settle
         ang = 0; u = r < 0.5 ? 0.05 * Math.exp(-r * 8) * Math.abs(Math.sin(r * 24)) : 0; droop = 0;
       }
-      pose(u, droop);
-      wrist.rotation.z = ang;
-      wrist.position.x = 50 * Math.sin(ang);                  // keep the long swung-out spire inside the frame
+      pose(u, -droop);                                         // mirrored: the swish goes to the left
+      wrist.rotation.z = -ang;
+      wrist.position.x = -50 * Math.sin(ang);                  // keep the long swung-out spire inside the frame
       spin.rotation.y = 0.25 * Math.sin(s * 2 * Math.PI / LOOP_S);
     },
   };
