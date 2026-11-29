@@ -74,20 +74,30 @@ await Promise.all(TOYS.map(async (meta, i) => {
 
 // ── colour capsules ──
 const swEl = document.getElementById('swatches');
+function pickVariant(i, k) {
+  const v = items[i].toy.variants[k];
+  items[i].variant = k; items[i].toy.selected = k; items[i].glow.set(v.accent); showBuy();
+  for (const [role, hex] of Object.entries(v.colors)) items[i].targets[role].set(hex);
+  renderSwatches(i);
+}
 function renderSwatches(i) {
   swEl.replaceChildren();
-  items[i].toy.variants.forEach((v, k) => {
-    const b = document.createElement('button'); b.className = 'sw ' + (items[i].toy.swatchShape ?? 'square'); b.setAttribute('aria-pressed', k === items[i].variant);
+  const toy = items[i].toy, G = toy.groups, cur = G ? toy.variants[items[i].variant].group : 0;
+  toy.variants.forEach((v, k) => {
+    if (G && v.group !== cur) return;
+    const b = document.createElement('button'); b.className = 'sw ' + (toy.swatchShape ?? 'square'); b.setAttribute('aria-pressed', k === items[i].variant);
     b.setAttribute('aria-label', `Colour option ${k + 1}`);
     if (v.label) { b.classList.add('lbl'); b.innerHTML = `<span>${v.label}</span><small>$${v.price ?? TOYS[i].price}</small>`; }
     else v.swatch.forEach(c => { const h = document.createElement('i'); h.style.background = c; b.appendChild(h); });
-    b.onclick = () => {
-      items[i].variant = k; items[i].toy.selected = k; items[i].glow.set(v.accent); showBuy();
-      for (const [role, hex] of Object.entries(v.colors)) items[i].targets[role].set(hex);
-      [...swEl.children].forEach((e, j) => e.setAttribute('aria-pressed', j === k));
-    };
+    b.onclick = () => { if (k !== items[i].variant) pickVariant(i, k); };
     swEl.appendChild(b);
   });
+  if (G) {   // switch between the plain and the with-handle version of the same product
+    const other = 1 - cur, b = document.createElement('button'); b.className = 'sw modebtn';
+    b.innerHTML = `<span>${G[other].label}</span><small>$${G[other].price}</small>`;
+    b.onclick = () => pickVariant(i, toy.variants.findIndex(v => v.group === other));
+    swEl.appendChild(b);
+  }
 }
 
 // ── landing ⇄ hero: pick an icon in the printer → the printer goes out of focus, the product comes out of it and plays until the visitor clicks away ──

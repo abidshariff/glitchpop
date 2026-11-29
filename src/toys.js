@@ -889,14 +889,19 @@ async function buildOcto() {
   // The same toy as the pumpkin wand with a mini octopus on a twisted rod: the octopus slides up and down, the wand flips over,
   // and the eight jointed legs fall under gravity when it stops and fly out flat while it spins.
   let [gb, gcap, grod, legSegs] = await Promise.all([loadGeometry('oct_body'), loadGeometry('oct_cap'), loadGeometry('oct_rod'), loadOctLegs()]);
-  const TEAL = 0x6fd3c0, AMBER = 0xffb020, ORANGE = 0xff8a1f, WHITE = 0xf6f1ea;
-  const bodyM = new THREE.MeshStandardMaterial({ color: TEAL, roughness: 0.45, metalness: 0.03 });
+  const RED = 0xe5252b, BLUE = 0x2f6bff, NEON = 0x39ff14, SKY = 0x2b8cff, LIME = 0x6fe02a, WHITE = 0xf6f1ea, BLACK = 0x1b1b1f;
+  const bodyM = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.45, metalness: 0.03 });
+  const legM = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.45, metalness: 0.03 });
   const body = new THREE.Mesh(gb, bodyM);
   // the rod file has a diamond bulge at one end: drop it, the orange nut sits on the bare rod instead
   { const pa = grod.attributes.position.array, ia = grod.index.array, keep = [];
     for (let k = 0; k < ia.length; k += 3) if (pa[ia[k] * 3 + 1] > -50 && pa[ia[k + 1] * 3 + 1] > -50 && pa[ia[k + 2] * 3 + 1] > -50) keep.push(ia[k], ia[k + 1], ia[k + 2]);
     grod = grod.clone(); grod.setIndex(keep); }
-  const rod = mesh(grod, AMBER, 0.45), cap = mesh(gcap, WHITE, 0.45), base = mesh(gcap, ORANGE, 0.45);
+  const rod = mesh(grod, NEON, 0.45), cap = mesh(gcap, NEON, 0.45), base = mesh(gcap, NEON, 0.45);
+  const rodH = new THREE.Mesh(grod, rod.material);   // the with-handle version: same rod, bare ends, standing on a handle
+  const hp = [[0, 0], [8.8, 0], [9.2, 3], [9.2, 26], [7.6, 28], [10.8, 36], [8.0, 44], [0, 44]].map(([r, y]) => new THREE.Vector2(r, y));
+  const handle = new THREE.Mesh(new THREE.LatheGeometry(hp, 8), base.material);
+  const HB = 44; rodH.position.y = HB + 50;
   const ROD_BOT = 9.2, ROD_LEN = 110.4;
   rod.position.y = ROD_BOT + 50; cap.position.y = ROD_BOT + ROD_LEN + 4.6; base.position.y = ROD_BOT - 4.6; base.rotation.x = Math.PI;
   // legs: eight chains of 2-3 jointed segments; every joint bends about the leg's tangent
@@ -911,12 +916,12 @@ async function buildOcto() {
       const geo = g.clone(); geo.rotateY(-THREE.MathUtils.degToRad(r.ang)); geo.computeVertexNormals();
       const px = k === 0 ? r.r - 4.6 : (segs[k - 1].r.r + r.r) / 2;
       const jg = new THREE.Group(); jg.position.set(px - prevX, k === 0 ? -9.2 : 0, 0); parent.add(jg);
-      const m = new THREE.Mesh(geo, bodyM); m.position.set(-px, 9.2, 0); jg.add(m);
+      const m = new THREE.Mesh(geo, legM); m.position.set(-px, 9.2, 0); jg.add(m);
       chain.push(jg); parent = jg; prevX = px;
     });
     joints.push(chain);
   }
-  const SLIDE_MIN = ROD_BOT + 12, SLIDE_MAX = ROD_BOT + ROD_LEN - 13, CYCLE = 12;
+  const CYCLE = 12;
   const SPIN_STEPS = 1440, spinTab = new Float32Array(SPIN_STEPS + 1);
   for (let i = 0, a = 0; i <= SPIN_STEPS; i++) {
     spinTab[i] = a; const t = (i / SPIN_STEPS) * CYCLE; let q = 0;
@@ -926,22 +931,31 @@ async function buildOcto() {
   const spinK = (2 * Math.PI * Math.round(spinTab[SPIN_STEPS] / (2 * Math.PI))) / spinTab[SPIN_STEPS];
   const spinAt = t => { const f = (t / CYCLE) * SPIN_STEPS, i = Math.min(SPIN_STEPS - 1, Math.floor(f)); return spinK * (spinTab[i] + (spinTab[i + 1] - spinTab[i]) * (f - i)); };
   let legX = 1.7, legV = 0, legT = -1;
-  const model = new THREE.Group(); model.add(rod, cap, base, pg);
-  const MID = ROD_BOT + ROD_LEN / 2;
+  const plain = new THREE.Group(); plain.add(rod, cap, base);
+  const hg = new THREE.Group(); hg.add(handle, rodH); hg.visible = false;
+  const model = new THREE.Group(); model.add(plain, hg, pg);
+  const LAY = { plain: { mid: ROD_BOT + ROD_LEN / 2, lo: ROD_BOT + 12, hi: ROD_BOT + ROD_LEN - 13 }, handle: { mid: (HB + HB + ROD_LEN) / 2, lo: HB + 11, hi: HB + ROD_LEN - 13 } };
+  let mode = null; const MID = LAY.plain.mid;
   const flipG = new THREE.Group(); flipG.position.y = MID; model.position.y = -MID; flipG.add(model);
   const spin = new THREE.Group(); spin.add(flipG);
   const root = new THREE.Group(); root.add(spin);
   const css = n => '#' + n.toString(16).padStart(6, '0');
-  const v = (o, r, h, c, accent) => ({ accent, swatch: [css(o), css(r)], colors: { octo: o, rod: r, base: h, cap: c } });
+  const v = (o, r, h, c, accent, x = {}) => ({ accent, group: x.handle ? 1 : 0, handle: !!x.handle, price: x.handle ? 6 : 5,
+    swatch: [...new Set([css(o), x.legs ? css(x.legs) : null, css(r), x.handle ? css(h) : null].filter(Boolean))],
+    colors: { octo: o, legs: x.legs ?? o, rod: r, base: h, cap: c } });
   const setLegs = th => joints.forEach(ch => ch.forEach(j => { j.rotation.z = -th / 2.2; }));
   setLegs(1.7);
   return {
-    root, spin, mats: [bodyM, rod.material, cap.material, base.material],
-    roles: { octo: bodyM, rod: rod.material, base: base.material, cap: cap.material },
+    root, spin, mats: [bodyM, legM, rod.material, cap.material, base.material],
+    roles: { octo: bodyM, legs: legM, rod: rod.material, base: base.material, cap: cap.material },
+    groups: [{ label: 'Without handle', price: 5 }, { label: 'With handle', price: 6 }], selected: 0,
     swatchShape: 'wide',
-    variants: [v(TEAL, AMBER, ORANGE, WHITE, '#6fe0cc'), v(0xff7a66, 0xf4b6c8, 0xd3e83a, WHITE, '#ff9a8a')],
-    natural: 150, anim: 150, animCentre: MID,
+    variants: [v(RED, NEON, NEON, NEON, '#ff5a5f'), v(BLUE, NEON, NEON, NEON, '#5b8cff'),
+      v(RED, SKY, LIME, WHITE, '#ff5a5f', { handle: true }), v(RED, BLACK, BLACK, WHITE, '#ff5a5f', { handle: true, legs: WHITE })],
+    natural: 156, anim: 156, animCentre: MID,
     update(s, animated) {
+      const hm = !!this.variants[this.selected ?? 0]?.handle, L = hm ? LAY.handle : LAY.plain, SLIDE_MIN = L.lo, SLIDE_MAX = L.hi;
+      if (mode !== hm) { mode = hm; plain.visible = !hm; hg.visible = hm; model.position.y = -L.mid; flipG.position.y = MID; }
       if (animated) {
         const ease = x => x * x * (3 - 2 * x);
         const t = ((s % CYCLE) + CYCLE) % CYCLE;
@@ -973,7 +987,7 @@ export const COLOR_NAMES = {
   star: ['Red', 'Orange', 'Green'],
   donut: ['Orange', 'Pink', 'Green', 'Brown'],
   ice: ['Black & Pink', 'Red & White'],
-  octo: ['Teal & Orange', 'Coral & Pink'],
+  octo: ['Red Octopus', 'Blue Octopus', 'With handle · Red on Blue', 'With handle · Red, Black & White'],
   alien: ['Green'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
@@ -1026,5 +1040,5 @@ export const TOYS = [
     build: buildIce, duration: 7.5, price: 6, plateHeight: 128, demoHeight: 110, thumb: { cy: 63, h: 142, t: 0 } },
   { id: 'octo', name: 'Mini Octopus Wand', short: 'Octopus Wand',
     tag: '', blurb: '',
-    build: buildOcto, duration: 12, price: 6, plateHeight: 128, demoHeight: 110, thumb: { cy: 70, h: 150, t: 0 } },
+    build: buildOcto, duration: 12, price: 5, plateHeight: 128, demoHeight: 110, thumb: { cy: 70, h: 150, t: 0 } },
 ];
