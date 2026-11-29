@@ -1175,8 +1175,8 @@ async function buildSecretEgg() {
 }
 
 async function buildBallet() {
-  // A flexi ballerina on a pin: her skirt hangs like a gown at rest and flares open when she twirls.
-  const [gd, gp] = await Promise.all([loadGeometry('dancer'), loadGeometry('dancer_pin')]);
+  // A flexi ballerina sitting flat on the floor: her skirt opens up into a gown, she twirls on the spot, then it folds flat again.
+  const gd = await loadGeometry('dancer');
   const PINK = 0xff6fae;
   const bend = { uBend: { value: -0.85 }, uR0: { value: 14 } };
   const skirtM = new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.42, metalness: 0.04, side: THREE.DoubleSide });
@@ -1198,32 +1198,30 @@ async function buildBallet() {
             transformed.y = position.y + e * sin(a); } }`);
   };
   const dancer = new THREE.Mesh(gd, skirtM);
-  const pin = new THREE.Mesh(gp, new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.42, metalness: 0.04 }));
-  pin.position.y = 30;                                   // base bottom on the floor
   const dg = new THREE.Group(); dg.add(dancer);
-  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin); spin.add(pin, dg);
-  const CYCLE = 8, WSPIN = 2 * Math.PI * 2.2, HANG = -0.85, FLARE = -0.12, WAIST = 63;
+  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin); spin.add(dg);
+  spin.position.y = 16;   // sit a little above the buy bar
+  const CYCLE = 9, WSPIN = 2 * Math.PI * 1.6, HANG = -0.85, FLOOR = 35.5, DROOP = 46;   // DROOP: how far the skirt's outer edge drops at a = -1 rad
   const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-  const omega = t => WSPIN * sm((t - 1.0) / 1.2) * (1 - sm((t - 5.0) / 1.6));
+  const omega = t => WSPIN * sm((t - 2.8) / 1.0) * (1 - sm((t - 6.0) / 1.2));
+  const amountAt = t => { const o = sm((t - 1.0) / 1.5), x = o + 0.07 * Math.sin(Math.PI * o); return x * (1 - sm((t - 7.3) / 1.2)); };   // 0 = folded flat, 1 = open gown
   const N = 1600, tab = new Float32Array(N + 1);
   for (let i = 0, a = 0; i <= N; i++) { tab[i] = a; a += omega(i / N * CYCLE) * CYCLE / N; }
   const K = 2 * Math.PI * Math.round(tab[N] / (2 * Math.PI)) / tab[N];
   const thetaAt = t => { const f = t / CYCLE * N, i = Math.min(N - 1, Math.floor(f)); return K * (tab[i] + (tab[i + 1] - tab[i]) * (f - i)); };
   const css = n => '#' + n.toString(16).padStart(6, '0');
   return {
-    root, spin, mats: [skirtM, pin.material], roles: { body: skirtM, pin: pin.material },
+    root, spin, mats: [skirtM], roles: { body: skirtM },
     swatchShape: 'wide',
-    variants: [{ accent: '#ff8fc4', swatch: [css(PINK)], colors: { body: PINK, pin: PINK } }],
-    natural: 130, anim: 130, animCentre: 62,
+    variants: [{ accent: '#ff8fc4', swatch: [css(PINK)], colors: { body: PINK } }],
+    natural: 138, anim: 138, animCentre: 55,
     update(s, animated) {
-      if (!animated) { bend.uBend.value = HANG; dg.position.y = WAIST + 20.5; dancer.rotation.y = -0.5; spin.rotation.y = 0; return; }
-      const t = ((s % CYCLE) + CYCLE) % CYCLE;
-      const f = omega(t) / WSPIN;                                           // 0 = still, 1 = full twirl
-      bend.uBend.value = HANG + (FLARE - HANG) * Math.pow(f, 0.8);
-      dg.position.y = WAIST + 20.5 + 6 * f + 0.8 * Math.sin(t * 5) * f;     // she rises a little on the pin as she twirls
+      const place = (amt, f) => { const a = (HANG + 0.22 * f) * amt; bend.uBend.value = a; dg.position.y = FLOOR + DROOP * Math.sin(-a); };   // hem always rests on the floor
+      if (!animated) { place(1, 0); dancer.rotation.y = -0.5; spin.rotation.y = 0; return; }
+      const t = ((s % CYCLE) + CYCLE) % CYCLE, f = omega(t) / WSPIN;
+      place(amountAt(t), f);
       dancer.rotation.y = thetaAt(t);
-      dg.rotation.x = 0.03 * f * Math.sin(t * 9); dg.rotation.z = 0.03 * f * Math.cos(t * 9);
-      spin.rotation.y = 0.35 * Math.sin(s * 2 * Math.PI / CYCLE);
+      spin.rotation.y = 0.3 * Math.sin(s * 2 * Math.PI / CYCLE);
     },
   };
 }
@@ -1300,5 +1298,5 @@ export const TOYS = [
     build: buildSecretEgg, duration: 12, price: 5, plateHeight: 130, demoHeight: 100, thumb: { cy: 33, h: 76, t: 0 } },
   { id: 'ballet', name: 'Spinning Ballet Dancer', short: 'Ballet Dancer',
     tag: '', blurb: '',
-    build: buildBallet, duration: 8, price: 10, plateHeight: 126, demoHeight: 100, thumb: { cy: 62, h: 140, t: 0 } },
+    build: buildBallet, duration: 9, price: 10, plateHeight: 126, demoHeight: 100, thumb: { cy: 55, h: 125, t: 0 } },
 ];
