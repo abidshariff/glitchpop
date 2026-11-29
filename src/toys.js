@@ -873,6 +873,97 @@ async function buildIce() {
   };
 }
 
+async function loadOctLegs() {
+  const m = (await manifest).oct_legs;
+  const buf = await (await fetch(import.meta.env.BASE_URL + 'models/' + m.file)).arrayBuffer();
+  return m.ranges.map(r => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf.slice(r.v * 12, (r.v + r.vn) * 12)), 3));
+    g.setIndex(Array.from(new Uint32Array(buf.slice(m.vertices * 12 + r.i * 4, m.vertices * 12 + (r.i + r.in) * 4)), x => x - r.v));
+    g.computeVertexNormals();
+    return { g, r };
+  });
+}
+
+async function buildOcto() {
+  // The same toy as the pumpkin wand with a mini octopus on a twisted rod: the octopus slides up and down, the wand flips over,
+  // and the eight jointed legs fall under gravity when it stops and fly out flat while it spins.
+  const [gb, gcap, grod, legSegs] = await Promise.all([loadGeometry('oct_body'), loadGeometry('oct_cap'), loadGeometry('oct_rod'), loadOctLegs()]);
+  const CORAL = 0xff7a66, PINK = 0xf4b6c8, LIME = 0xd3e83a, PEACH = 0xffc9b0;
+  const bodyM = new THREE.MeshStandardMaterial({ color: CORAL, roughness: 0.45, metalness: 0.03 });
+  const body = new THREE.Mesh(gb, bodyM);
+  const rod = mesh(grod, PINK, 0.45), cap = mesh(gcap, PEACH, 0.45);
+  const hp = [[0, 0], [8.8, 0], [9.2, 3], [9.2, 26], [7.6, 28], [10.8, 36], [8.0, 44], [0, 44]].map(([r, y]) => new THREE.Vector2(r, y));
+  const handle = new THREE.Mesh(new THREE.LatheGeometry(hp, 8), new THREE.MeshStandardMaterial({ color: LIME, roughness: 0.45, flatShading: true }));
+  const ROD_BOT = 44, ROD_LEN = 120.8;
+  rod.position.y = ROD_BOT + ROD_LEN / 2; cap.position.y = ROD_BOT + ROD_LEN + 4.6;
+  // legs: eight chains of 2-3 jointed segments; every joint bends about the leg's tangent
+  const legGroups = new Map();
+  legSegs.forEach(({ g, r }) => { const key = Math.round((r.ang - 22.5) / 45); if (!legGroups.has(key)) legGroups.set(key, []); legGroups.get(key).push({ g, r }); });
+  const joints = [], pg = new THREE.Group(); pg.add(body);
+  for (const segs of legGroups.values()) {
+    segs.sort((a, b) => a.r.r - b.r.r);
+    const lg = new THREE.Group(); lg.rotation.y = THREE.MathUtils.degToRad(segs[0].r.ang); pg.add(lg);
+    let parent = lg, prevX = 0, chain = [];
+    segs.forEach(({ g, r }, k) => {
+      const geo = g.clone(); geo.rotateY(-THREE.MathUtils.degToRad(r.ang)); geo.computeVertexNormals();
+      const px = k === 0 ? r.r - 4.6 : (segs[k - 1].r.r + r.r) / 2;
+      const jg = new THREE.Group(); jg.position.set(px - prevX, k === 0 ? -9.2 : 0, 0); parent.add(jg);
+      const m = new THREE.Mesh(geo, bodyM); m.position.set(-px, 9.2, 0); jg.add(m);
+      chain.push(jg); parent = jg; prevX = px;
+    });
+    joints.push(chain);
+  }
+  const HANDLE_TOP = ROD_BOT, SLIDE_MIN = 70, SLIDE_MAX = 148, CYCLE = 12;
+  const SPIN_STEPS = 1440, spinTab = new Float32Array(SPIN_STEPS + 1);
+  for (let i = 0, a = 0; i <= SPIN_STEPS; i++) {
+    spinTab[i] = a; const t = (i / SPIN_STEPS) * CYCLE; let q = 0;
+    if (t < 4) q = Math.sin(Math.PI * t / 4) ** 2; else if (t >= 6 && t < 10) q = Math.sin(Math.PI * (t - 6) / 4) ** 2;
+    a += (0.8 + 11 * q) * (CYCLE / SPIN_STEPS);
+  }
+  const spinK = (2 * Math.PI * Math.round(spinTab[SPIN_STEPS] / (2 * Math.PI))) / spinTab[SPIN_STEPS];
+  const spinAt = t => { const f = (t / CYCLE) * SPIN_STEPS, i = Math.min(SPIN_STEPS - 1, Math.floor(f)); return spinK * (spinTab[i] + (spinTab[i + 1] - spinTab[i]) * (f - i)); };
+  let legX = 1.7, legV = 0, legT = -1;
+  const model = new THREE.Group(); model.add(handle, rod, cap, pg);
+  const MID = (ROD_BOT + ROD_LEN + 9 + 0) / 2 + 0;
+  const flipG = new THREE.Group(); flipG.position.y = MID; model.position.y = -MID; flipG.add(model);
+  const spin = new THREE.Group(); spin.add(flipG);
+  const root = new THREE.Group(); root.add(spin);
+  const css = n => '#' + n.toString(16).padStart(6, '0');
+  const v = (o, r, h, c, accent) => ({ accent, swatch: [css(h), css(r)], colors: { octo: o, rod: r, handle: h, cap: c } });
+  const setLegs = th => joints.forEach(ch => ch.forEach(j => { j.rotation.z = -th / 2.2; }));
+  setLegs(1.7);
+  return {
+    root, spin, mats: [bodyM, rod.material, cap.material, handle.material],
+    roles: { octo: bodyM, rod: rod.material, handle: handle.material, cap: cap.material },
+    swatchShape: 'wide',
+    variants: [v(CORAL, PINK, LIME, PEACH, '#ff9a8a'), v(0x40c9b0, 0xffc21a, 0xff9a3c, 0xf6f1ea, '#5fe0c8')],
+    natural: 176, anim: 176, animCentre: 88,
+    update(s, animated) {
+      if (animated) {
+        const ease = x => x * x * (3 - 2 * x);
+        const t = ((s % CYCLE) + CYCLE) % CYCLE;
+        let y, flip = 0, p = -1;
+        if (t < 4)        { p = t / 4;        y = SLIDE_MAX - (SLIDE_MAX - SLIDE_MIN) * ease(p); }
+        else if (t < 6)   { y = SLIDE_MIN;    flip = Math.PI * ease((t - 4) / 2); }
+        else if (t < 10)  { p = (t - 6) / 4;  y = SLIDE_MIN + (SLIDE_MAX - SLIDE_MIN) * ease(p); flip = Math.PI; }
+        else              { y = SLIDE_MAX;    flip = Math.PI + Math.PI * ease((t - 10) / 2); }
+        const q = p < 0 ? 0 : Math.sin(Math.PI * p) ** 2;
+        flipG.rotation.z = flip;
+        pg.rotation.y = spinAt(t); pg.position.y = y;
+        spin.rotation.y = Math.sin(s * 2 * Math.PI / CYCLE) * 0.5;
+        const sag = 1.7 - 1.45 * Math.pow(q, 0.7), target = sag * Math.tanh(4 * Math.cos(flip));
+        const dt = s - legT; legT = s;
+        if (!(dt > 0 && dt < 0.2)) { legX = target; legV = 0; }
+        else { const n = Math.ceil(dt / 0.008), h = dt / n; for (let i = 0; i < n; i++) { legV += (62 * (target - legX) - 5.5 * legV) * h; legX += legV * h; } }
+        setLegs(legX * 1.35);
+      } else {
+        flipG.rotation.z = 0; spin.rotation.y = s * 0.35; pg.rotation.y = s * 0.35; pg.position.y = (SLIDE_MIN + SLIDE_MAX) / 2; setLegs(1.7);
+      }
+    },
+  };
+}
+
 // Names shown in the cart for each colour option (same order as the swatch buttons)
 export const COLOR_NAMES = {
   wand: ['Black & Green', 'Black & White', 'White & Black'],
@@ -880,6 +971,7 @@ export const COLOR_NAMES = {
   star: ['Red', 'Orange', 'Green'],
   donut: ['Orange', 'Pink', 'Green', 'Brown'],
   ice: ['Black & Pink', 'Red & White'],
+  octo: ['Coral & Pink', 'Teal & Yellow'],
   alien: ['Green'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
@@ -930,4 +1022,7 @@ export const TOYS = [
   { id: 'ice', name: 'Ice Cream Spinner', short: 'Ice Cream Spinner',
     tag: '', blurb: '',
     build: buildIce, duration: 7.5, price: 6, plateHeight: 128, demoHeight: 110, thumb: { cy: 63, h: 142, t: 0 } },
+  { id: 'octo', name: 'Mini Octopus Wand', short: 'Octopus Wand',
+    tag: '', blurb: '',
+    build: buildOcto, duration: 12, price: 6, plateHeight: 128, demoHeight: 110, thumb: { cy: 88, h: 190, t: 0 } },
 ];
