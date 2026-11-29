@@ -390,7 +390,7 @@ async function buildSpiral() {
     roles: { inner: inner.material, shell: shell.material },
     swatchShape: 'wide',
     variants: [v(BK, RD, '#ff6a4d'), v(BK, BK, '#8a8f9c'), v(WH, WH, '#c9cfdc'), v(RD, RD, '#ff6a4d'), v(BK, WH, '#c9cfdc')],
-    natural: 156, anim: 156, animCentre: 78,
+    natural: 165.4, anim: 165.4, animCentre: 78,
     update(s, animated) {
       const t = animated ? ((s % LOOP_S) + LOOP_S) % LOOP_S : 0;
       // rest -> the inner spiral screws up and out through the shell (one full 360° twist) -> hovers -> screws back through -> rest
@@ -888,7 +888,7 @@ async function loadOctLegs() {
 async function buildOcto() {
   // The same toy as the pumpkin wand with a mini octopus on a twisted rod: the octopus slides up and down, the wand flips over,
   // and the eight jointed legs fall under gravity when it stops and fly out flat while it spins.
-  let [gb, gcap, grod, legSegs] = await Promise.all([loadGeometry('oct_body'), loadGeometry('oct_cap'), loadGeometry('oct_rod'), loadOctLegs()]);
+  let [gb, gcap, grod, legSegs, ghandle] = await Promise.all([loadGeometry('oct_body'), loadGeometry('oct_cap'), loadGeometry('oct_rod'), loadOctLegs(), loadGeometry('oct_handle')]);
   const RED = 0xe5252b, BLUE = 0x2f6bff, NEON = 0x39ff14, SKY = 0x2b8cff, LIME = 0x6fe02a, WHITE = 0xf6f1ea, BLACK = 0x1b1b1f;
   const bodyM = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.45, metalness: 0.03 });
   const legM = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.45, metalness: 0.03 });
@@ -899,9 +899,8 @@ async function buildOcto() {
     grod = grod.clone(); grod.setIndex(keep); }
   const rod = mesh(grod, NEON, 0.45), cap = mesh(gcap, NEON, 0.45), base = mesh(gcap, NEON, 0.45);
   const rodH = new THREE.Mesh(grod, rod.material);   // the with-handle version: same rod, bare ends, standing on a handle
-  const hp = [[0, 0], [8.8, 0], [9.2, 3], [9.2, 26], [7.6, 28], [10.8, 36], [8.0, 44], [0, 44]].map(([r, y]) => new THREE.Vector2(r, y));
-  const handle = new THREE.Mesh(new THREE.LatheGeometry(hp, 8), base.material);
-  const HB = 44; rodH.position.y = HB + 50;
+  const handle = new THREE.Mesh(ghandle, base.material);
+  const HB = 55; handle.position.y = 29.5; rodH.position.y = HB + 50;   // the rod's end sits inside the handle's socket
   const ROD_BOT = 9.2, ROD_LEN = 110.4;
   rod.position.y = ROD_BOT + 50; cap.position.y = ROD_BOT + ROD_LEN + 4.6; base.position.y = ROD_BOT - 4.6; base.rotation.x = Math.PI;
   // legs: eight chains of 2-3 jointed segments; every joint bends about the leg's tangent
@@ -934,7 +933,7 @@ async function buildOcto() {
   const plain = new THREE.Group(); plain.add(rod, cap, base);
   const hg = new THREE.Group(); hg.add(handle, rodH); hg.visible = false;
   const model = new THREE.Group(); model.add(plain, hg, pg);
-  const LAY = { plain: { mid: ROD_BOT + ROD_LEN / 2, lo: ROD_BOT + 12, hi: ROD_BOT + ROD_LEN - 13 }, handle: { mid: (HB + HB + ROD_LEN) / 2, lo: HB + 11, hi: HB + ROD_LEN - 13 } };
+  const LAY = { plain: { mid: ROD_BOT + ROD_LEN / 2, lo: ROD_BOT + 12, hi: ROD_BOT + ROD_LEN - 13 }, handle: { mid: (HB + ROD_LEN) / 2, lo: HB + 11, hi: HB + ROD_LEN - 13 } };
   let mode = null; const MID = LAY.plain.mid;
   const flipG = new THREE.Group(); flipG.position.y = MID; model.position.y = -MID; flipG.add(model);
   const spin = new THREE.Group(); spin.add(flipG);
@@ -955,7 +954,7 @@ async function buildOcto() {
     natural: 156, anim: 156, animCentre: MID,
     update(s, animated) {
       const hm = !!this.variants[this.selected ?? 0]?.handle, L = hm ? LAY.handle : LAY.plain, SLIDE_MIN = L.lo, SLIDE_MAX = L.hi;
-      if (mode !== hm) { mode = hm; plain.visible = !hm; hg.visible = hm; model.position.y = -L.mid; flipG.position.y = MID; }
+      if (mode !== hm) { mode = hm; plain.visible = !hm; hg.visible = hm; model.position.y = -L.mid; flipG.position.y = L.mid; spin.scale.setScalar(hm ? 1 : 1.05); }
       if (animated) {
         const ease = x => x * x * (3 - 2 * x);
         const t = ((s % CYCLE) + CYCLE) % CYCLE;

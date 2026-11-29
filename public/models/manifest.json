@@ -933,5 +933,10 @@
   "file": "oct_rod.bin",
   "vertices": 28888,
   "indices": 173316
+ },
+ "oct_handle": {
+  "file": "oct_handle.bin",
+  "vertices": 11876,
+  "indices": 71256
  }
 }
