@@ -1075,7 +1075,7 @@ async function buildSecretEgg() {
   // A cracked "surprise" egg: it shakes, bursts into shards, an alien / the baby dragon / an astronaut fly out, then a big ? appears and the egg re-forms.
   const [geo, alien, dragon] = await Promise.all([loadGeometry('secret_egg'), buildAlien(), buildDragon()]);
   const astro = makeAstronaut();
-  const eggM = new THREE.MeshStandardMaterial({ color: 0x7fd3ee, roughness: 0.4, metalness: 0.05, vertexColors: true, side: THREE.DoubleSide });
+  const eggM = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.42, metalness: 0.05, vertexColors: true, side: THREE.DoubleSide });
   // cut the shell into shards: everything above CUT is split by nearest seed (with a jagged edge), the cup below stays put
   const P = geo.attributes.position.array, I = geo.index.array, DY = 31.94, CUT = 22;
   const seeds = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.4; seeds.push([Math.cos(a) * 24, 36, Math.sin(a) * 24]); }
@@ -1109,22 +1109,29 @@ async function buildSecretEgg() {
       shards.push({ m, o: [mx, my, mz], v: [mx / h * (24 + 20 * a), 78 + 60 * b + my * 0.5, mz / h * (24 + 20 * a) + 18], w: [(a - 0.5) * 10, (b - 0.5) * 10, (c - 0.5) * 10] }); eggG.add(m); }
   }
   eggG.add(base);
-  const mk = (r, c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.1, emissive: c, emissiveIntensity: 0.18 });
-  // the big ?
-  const qm = new THREE.Group(), qmat = mk(0, 0xff3da6);
-  { const curve = new THREE.CatmullRomCurve3([[-15, 46], [-14, 56], [-6, 64], [5, 64], [14, 57], [15, 47], [9, 37], [1, 29], [0, 20], [0, 13]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
-    qm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 4.6, 14, false), qmat));
-    for (const e of [[-15, 46], [0, 13]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(4.6, 14, 12), qmat); b.position.set(e[0], e[1], 0); qm.add(b); }
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(5.6, 18, 14), qmat); dot.position.set(0, 0, 0); qm.add(dot);
-    qm.children.forEach(c => c.position.y -= 31); }   // centre it
+  // the big ?: one clean stroke (a round hook, a straight stem and a round dot) with a cyan → violet → magenta sheen and a soft glow
+  const qm = new THREE.Group();
+  const qmat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.22, metalness: 0.35, emissive: 0x4a2fb0, emissiveIntensity: 0.35 });
+  { const pts = []; for (let a = 200; a >= -72; a -= 8) { const r = a * Math.PI / 180; pts.push(new THREE.Vector3(Math.cos(r) * 17, 50 + Math.sin(r) * 17, 0)); }
+    pts.push(new THREE.Vector3(1.2, 27, 0), new THREE.Vector3(0, 19, 0), new THREE.Vector3(0, 13, 0));
+    const curve = new THREE.CatmullRomCurve3(pts), tube = new THREE.TubeGeometry(curve, 160, 3.1, 20, false);
+    const c0 = new THREE.Color(0x35e0ff), c1 = new THREE.Color(0x7c5cff), c2 = new THREE.Color(0xff4fd8), col = [], pa = tube.attributes.position, seg = 21;
+    for (let i = 0; i < pa.count; i++) { const k = Math.floor(i / seg) / 160, c = k < 0.5 ? c0.clone().lerp(c1, k * 2) : c1.clone().lerp(c2, (k - 0.5) * 2); col.push(c.r, c.g, c.b); }
+    tube.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    qm.add(new THREE.Mesh(tube, qmat));
+    for (const [e, c] of [[pts[0], c0], [pts[pts.length - 1], c2]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(3.1, 20, 16), new THREE.MeshStandardMaterial({ color: c, roughness: 0.22, metalness: 0.35, emissive: 0x4a2fb0, emissiveIntensity: 0.35 })); b.position.copy(e); qm.add(b); }
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(4.6, 28, 20), new THREE.MeshStandardMaterial({ color: c2, roughness: 0.22, metalness: 0.35, emissive: 0x7a1f8a, emissiveIntensity: 0.4 })); dot.position.set(0, 0, 0); qm.add(dot);
+    qm.children.forEach(c => c.position.y -= 32); }   // centre it
+  const glowTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(150,110,255,.55)'); gr.addColorStop(1, 'rgba(150,110,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv); })();
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(130, 130), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.z = -8; halo.visible = false;
   const chars = [
     { o: alien, sc: 0.62, t0: 2.0, dx: -62, dz: 10, live: true },
     { o: dragon, sc: 0.42, t0: 3.3, dx: 62, dz: 6, live: true },
     { o: astro, sc: 0.95, t0: 4.6, dx: 4, dz: 40, live: false },
   ].map(c => { const w = new THREE.Group(), holder = new THREE.Group(); holder.add(c.o.root ?? c.o); w.add(holder); w.visible = false; return { ...c, w, holder }; });
-  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin); spin.add(eggG, qm); chars.forEach(c => spin.add(c.w));
+  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin); spin.add(eggG, halo, qm); chars.forEach(c => spin.add(c.w));
   const css = n => '#' + n.toString(16).padStart(6, '0');
-  const v = (c, accent) => ({ accent, swatch: [css(c), css(0xff3da6)], colors: { egg: c } });
+  const v = (c, accent) => ({ accent, swatch: [css(c), '#dcdce2'], colors: { egg: c } });
   const CYCLE = 12, T_BURST = 1.8, G = 260;
   const popS = x => { const u = Math.min(1, Math.max(0, x)); return u < 1 ? 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2) : 1; };   // overshoot 0 → 1
   const place = (shardTau, show) => shards.forEach(sh => {
@@ -1136,10 +1143,10 @@ async function buildSecretEgg() {
   return {
     root, spin, mats: [eggM, qmat], roles: { egg: eggM },
     swatchShape: 'wide',
-    variants: [v(0x7fd3ee, '#7fd3ee'), v(0x7a45d1, '#a77bff')],
+    variants: [v(0xf4f4f6, '#c9c4ff')], glowBoost: 0.72,
     natural: 150, anim: 150, animCentre: 70,
     update(s, animated) {
-      if (!animated) { place(0, false); eggG.rotation.set(0, 0, 0); qm.visible = false; chars.forEach(c => (c.w.visible = false)); spin.rotation.y = -0.4; return; }
+      if (!animated) { place(0, false); eggG.rotation.set(0, 0, 0); qm.visible = halo.visible = false; chars.forEach(c => (c.w.visible = false)); spin.rotation.y = -0.4; return; }
       const t = ((s % CYCLE) + CYCLE) % CYCLE;
       spin.rotation.y = 0.35 * Math.sin(s * 2 * Math.PI / CYCLE);
       // egg: tremble harder and harder, burst, shards rain down, then (end of the loop) they fly back together
@@ -1165,8 +1172,8 @@ async function buildSecretEgg() {
       }
       // the big ?
       const qa = t < 7 ? 0 : t < 7.6 ? popS((t - 7) / 0.6) : t < 10 ? 1 : Math.max(0, 1 - (t - 10) / 0.5);
-      qm.visible = qa > 0.001; qm.scale.setScalar(Math.max(0.0001, qa) * 1.1);
-      qm.position.y = 88 + Math.sin(t * 2.2) * 4; qm.rotation.y = (t - 7) * 1.6;
+      qm.visible = halo.visible = qa > 0.001; qm.scale.setScalar(Math.max(0.0001, qa) * 1.1); halo.scale.setScalar(Math.max(0.0001, qa));
+      qm.position.y = 88 + Math.sin(t * 2.2) * 4; halo.position.y = qm.position.y; qm.rotation.y = (t - 7) * 1.1;
     },
   };
 }
@@ -1181,7 +1188,7 @@ export const COLOR_NAMES = {
   octo: ['Red Octopus', 'Blue Octopus', 'With handle · Red on Blue', 'With handle · Black, White & Red'],
   alien: ['Green'],
   dragon: ['Red'],
-  secret: ['Blue', 'Purple'],
+  secret: ['White'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
   pass: ['Black & White', 'Black', 'White'],
