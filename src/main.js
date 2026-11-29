@@ -120,22 +120,30 @@ document.getElementById('closebtn').onclick = closeToy;
 addEventListener('keydown', e => { if (e.key === 'Escape' && focus >= 0 && !drawer.classList.contains('on')) closeToy(); });
 
 // ── floating glass dock: little picture of each toy ──
-async function makeThumb(meta) {
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  r.setSize(168, 168, false); r.setPixelRatio(1); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.setClearColor(0x000000, 0);
+// The icons are drawn with the page's own renderer into a small render target (one WebGL context for everything: iPad Safari only allows a few,
+// and extra contexts used to knock out the main one so nothing appeared).
+function makeThumb(meta, toy) {
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 1, 3000);
   sc.add(new THREE.AmbientLight(0xffffff, 0.9), new THREE.HemisphereLight(0xffffff, 0xffffff, 0.6));
   for (const x of [-220, 220]) { const rl = new THREE.DirectionalLight(0xffffff, 1.6); rl.position.set(x, 120, -260); sc.add(rl); } // rim light: dark parts read on dark glass
   const k = new THREE.DirectionalLight(0xffffff, 1.1); k.position.set(150, 250, 300); sc.add(k);
   const f = new THREE.DirectionalLight(0xffffff, 0.7); f.position.set(-250, 50, 300); sc.add(f);
-  const toy = await meta.build(); sc.add(toy.root); toy.update(meta.thumb.t, false);
+  sc.add(toy.root); toy.update(meta.thumb.t, false);
   const d = (meta.thumb.h * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
   const cx = meta.thumb.cx ?? 0; cam.position.set(cx, meta.thumb.cy + 8, d); cam.lookAt(cx, meta.thumb.cy, 0);   // cx nudges lopsided icons into the middle
-  r.render(sc, cam); const url = r.domElement.toDataURL('image/png'); r.dispose(); r.forceContextLoss(); return url;
+  const S = 168, rt = new THREE.WebGLRenderTarget(S, S, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam); renderer.setRenderTarget(null);
+  const buf = new Uint8Array(S * S * 4); renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf); rt.dispose();
+  const cv = document.createElement('canvas'); cv.width = cv.height = S; const ctx = cv.getContext('2d'), img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {   // flip vertically and un-premultiply the soft edges
+    const i = ((S - 1 - y) * S + x) * 4, o = (y * S + x) * 4, a = buf[i + 3] / 255 || 1;
+    img.data[o] = Math.min(255, buf[i] / a); img.data[o + 1] = Math.min(255, buf[i + 1] / a); img.data[o + 2] = Math.min(255, buf[i + 2] / a); img.data[o + 3] = buf[i + 3];
+  }
+  ctx.putImageData(img, 0, 0); return cv.toDataURL('image/png');
 }
-// browsers allow only ~16 live WebGL contexts, so the icons are drawn a few at a time (each one is released as soon as it is done)
-const thumbs = new Array(TOYS.length);
-{ let next = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (next < TOYS.length) { const i = next++; thumbs[i] = await makeThumb(TOYS[i]); } })); }
+const thumbs = [];
+{ const built = TOYS.map(m => m.build());   // load everything in parallel, draw the icons one after another
+  for (let i = 0; i < TOYS.length; i++) thumbs.push(makeThumb(TOYS[i], await built[i])); }
 const menu = mountMenu(menuHost, TOYS.map((m, i) => ({ id: m.id, label: m.name, image: thumbs[i], accent: items[i].toy.variants[0].accent })), selectToy);
 const placeChoose = () => { chooseEl.style.top = menuHost.getBoundingClientRect().bottom + 30 + 'px'; };
 menuHost.addEventListener('fit', placeChoose); new ResizeObserver(placeChoose).observe(menuHost); placeChoose();
