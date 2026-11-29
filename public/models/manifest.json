@@ -938,5 +938,10 @@
   "file": "oct_handle.bin",
   "vertices": 11876,
   "indices": 71256
+ },
+ "secret_egg": {
+  "file": "secret_egg.bin",
+  "vertices": 31273,
+  "indices": 218247
  }
 }

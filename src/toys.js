@@ -1051,6 +1051,126 @@ async function buildDragon() {
   };
 }
 
+function makeAstronaut() {
+  const M = (c, r = 0.45) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0.05 });
+  const suit = M(0xf2f4f8), dark = M(0x2b3a67, 0.25), gold = M(0xffc340, 0.25), orange = M(0xff7a29);
+  const g = new THREE.Group(), at = (o, x, y, z) => (o.position.set(x, y, z), o);
+  const sph = (r, m, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), m); o.scale.set(sx, sy, sz); return o; };
+  g.add(at(sph(11, suit, 1, 1.15, 0.85), 0, 22, 0));                       // torso
+  g.add(at(sph(12.5, suit), 0, 41, 0));                                    // helmet
+  g.add(at(sph(8.6, dark, 1.1, 0.85, 0.7), 0, 41, 8.2));                   // visor
+  g.add(at(sph(2.2, gold), 3.5, 44, 12.4));                                // glint
+  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(14, 18, 7), suit), 0, 24, -10));   // backpack
+  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(6, 4, 1), orange), 0, 26, 3.2));  // chest panel
+  for (const sd of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(3.6, 11, 6, 12), suit); arm.position.set(sd * 14, 26, 2); arm.rotation.z = sd * 0.9; g.add(arm);
+    g.add(at(sph(3.8, gold), sd * 21, 19, 3));                            // gloves
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(4.4, 11, 6, 12), suit); leg.position.set(sd * 5.5, 6, 0); g.add(leg);
+    g.add(at(sph(5.2, orange, 1, 0.6, 1.4), sd * 5.5, -1.5, 2.5));        // boots
+  }
+  return g;
+}
+
+async function buildSecretEgg() {
+  // A cracked "surprise" egg: it shakes, bursts into shards, an alien / the baby dragon / an astronaut fly out, then a big ? appears and the egg re-forms.
+  const [geo, alien, dragon] = await Promise.all([loadGeometry('secret_egg'), buildAlien(), buildDragon()]);
+  const astro = makeAstronaut();
+  const eggM = new THREE.MeshStandardMaterial({ color: 0x7fd3ee, roughness: 0.4, metalness: 0.05, vertexColors: true, side: THREE.DoubleSide });
+  // cut the shell into shards: everything above CUT is split by nearest seed (with a jagged edge), the cup below stays put
+  const P = geo.attributes.position.array, I = geo.index.array, DY = 31.94, CUT = 22;
+  const seeds = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.4; seeds.push([Math.cos(a) * 24, 36, Math.sin(a) * 24]); }
+  for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 1.1; seeds.push([Math.cos(a) * 14, 52, Math.sin(a) * 14]); }
+  seeds.push([0, 63, 0]);
+  const owner = new Int16Array(I.length / 3), vgroups = Array.from({ length: P.length / 3 }, () => new Set());
+  for (let t = 0; t < I.length; t += 3) {
+    let cx = 0, cy = 0, cz = 0; for (let j = 0; j < 3; j++) { cx += P[I[t + j] * 3] / 3; cy += P[I[t + j] * 3 + 1] / 3 + DY / 3; cz += P[I[t + j] * 3 + 2] / 3; }
+    let g = -1;
+    if (cy >= CUT) { let best = 1e9; seeds.forEach((q, i) => { const d = Math.hypot(cx - q[0], cy - q[1], cz - q[2]) * (1 + 0.16 * Math.sin(cx * 0.8 + cy * 0.6) * Math.cos(cz * 0.7 - cy * 0.5)); if (d < best) { best = d; g = i; } }); }
+    owner[t / 3] = g; for (let j = 0; j < 3; j++) vgroups[I[t + j]].add(g);
+  }
+  const shards = [], base = new THREE.Group(), eggG = new THREE.Group();
+  const rnd = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+  for (let gi = -1; gi < seeds.length; gi++) {
+    const map = new Map(), pos = [], col = [], idx = [];
+    for (let t = 0; t < I.length; t += 3) {
+      if (owner[t / 3] !== gi) continue;
+      for (let j = 0; j < 3; j++) {
+        const v = I[t + j]; if (!map.has(v)) { map.set(v, pos.length / 3); pos.push(P[v * 3], P[v * 3 + 1] + DY, P[v * 3 + 2]); const edge = vgroups[v].size > 1; col.push(...(edge ? [0.55, 0.55, 0.6] : [1, 1, 1])); }
+        idx.push(map.get(v));
+      }
+    }
+    if (!idx.length) continue;
+    let mx = 0, my = 0, mz = 0; const n = pos.length / 3; for (let i = 0; i < n; i++) { mx += pos[i * 3] / n; my += pos[i * 3 + 1] / n; mz += pos[i * 3 + 2] / n; }
+    if (gi < 0) { mx = my = mz = 0; } else for (let i = 0; i < n; i++) { pos[i * 3] -= mx; pos[i * 3 + 1] -= my; pos[i * 3 + 2] -= mz; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, eggM); m.position.set(mx, my, mz);
+    if (gi < 0) base.add(m);
+    else { const h = Math.hypot(mx, mz) || 1, a = rnd(gi, 1), b = rnd(gi, 2), c = rnd(gi, 3);
+      shards.push({ m, o: [mx, my, mz], v: [mx / h * (24 + 20 * a), 78 + 60 * b + my * 0.5, mz / h * (24 + 20 * a) + 18], w: [(a - 0.5) * 10, (b - 0.5) * 10, (c - 0.5) * 10] }); eggG.add(m); }
+  }
+  eggG.add(base);
+  const mk = (r, c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.1, emissive: c, emissiveIntensity: 0.18 });
+  // the big ?
+  const qm = new THREE.Group(), qmat = mk(0, 0xff3da6);
+  { const curve = new THREE.CatmullRomCurve3([[-15, 46], [-14, 56], [-6, 64], [5, 64], [14, 57], [15, 47], [9, 37], [1, 29], [0, 20], [0, 13]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    qm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 4.6, 14, false), qmat));
+    for (const e of [[-15, 46], [0, 13]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(4.6, 14, 12), qmat); b.position.set(e[0], e[1], 0); qm.add(b); }
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(5.6, 18, 14), qmat); dot.position.set(0, 0, 0); qm.add(dot);
+    qm.children.forEach(c => c.position.y -= 31); }   // centre it
+  const chars = [
+    { o: alien, sc: 0.62, t0: 2.0, dx: -62, dz: 10, live: true },
+    { o: dragon, sc: 0.42, t0: 3.3, dx: 62, dz: 6, live: true },
+    { o: astro, sc: 0.95, t0: 4.6, dx: 4, dz: 40, live: false },
+  ].map(c => { const w = new THREE.Group(), holder = new THREE.Group(); holder.add(c.o.root ?? c.o); w.add(holder); w.visible = false; return { ...c, w, holder }; });
+  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin); spin.add(eggG, qm); chars.forEach(c => spin.add(c.w));
+  const css = n => '#' + n.toString(16).padStart(6, '0');
+  const v = (c, accent) => ({ accent, swatch: [css(c), css(0xff3da6)], colors: { egg: c } });
+  const CYCLE = 12, T_BURST = 1.8, G = 260;
+  const popS = x => { const u = Math.min(1, Math.max(0, x)); return u < 1 ? 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2) : 1; };   // overshoot 0 → 1
+  const place = (shardTau, show) => shards.forEach(sh => {
+    const τ = shardTau;
+    sh.m.position.set(sh.o[0] + sh.v[0] * τ, sh.o[1] + sh.v[1] * τ - 0.5 * G * τ * τ, sh.o[2] + sh.v[2] * τ);
+    sh.m.rotation.set(sh.w[0] * τ, sh.w[1] * τ, sh.w[2] * τ);
+    sh.m.scale.setScalar(show ? Math.max(0.0001, Math.min(1, (2.0 - τ) / 0.4)) : 1);
+  });
+  return {
+    root, spin, mats: [eggM, qmat], roles: { egg: eggM },
+    swatchShape: 'wide',
+    variants: [v(0x7fd3ee, '#7fd3ee'), v(0x7a45d1, '#a77bff')],
+    natural: 150, anim: 150, animCentre: 70,
+    update(s, animated) {
+      if (!animated) { place(0, false); eggG.rotation.set(0, 0, 0); qm.visible = false; chars.forEach(c => (c.w.visible = false)); spin.rotation.y = -0.4; return; }
+      const t = ((s % CYCLE) + CYCLE) % CYCLE;
+      spin.rotation.y = 0.35 * Math.sin(s * 2 * Math.PI / CYCLE);
+      // egg: tremble harder and harder, burst, shards rain down, then (end of the loop) they fly back together
+      const wob = t < T_BURST ? Math.pow(t / T_BURST, 1.6) : 0;
+      eggG.rotation.set(0.05 * wob * Math.sin(t * 41), 0, 0.12 * wob * Math.sin(t * 33));
+      eggG.position.y = 0;
+      let τ = 0, show = true;
+      if (t >= T_BURST && t < 10) τ = t - T_BURST;
+      else if (t >= 10.5 && t < 11.9) τ = 1.6 * (1 - (t - 10.5) / 1.4) ** 1.4 + 0;
+      else if (t >= 10) { τ = 3; }
+      eggG.children.forEach(c => { if (c !== base) c.visible = !(t >= 10 && t < 10.5); });
+      place(τ, t < 10.2);
+      // surprises pop out of the cup, fly an arc and vanish
+      for (const c of chars) {
+        const u = t - c.t0;
+        if (u < 0 || u > 2.5) { c.w.visible = false; continue; }
+        c.w.visible = true;
+        const k = u < 0.25 ? popS(u / 0.25) : u > 2.0 ? Math.max(0.0001, 1 - (u - 2.0) / 0.5) : 1;
+        c.w.position.set(c.dx * u / 2, 26 + 135 * u - 0.5 * 135 * u * u, c.dz * Math.min(1, u / 1.2));
+        c.w.scale.setScalar(Math.max(0.0001, c.sc * k));
+        c.holder.rotation.y = u * 4.2; c.holder.rotation.z = Math.sin(u * 6) * 0.25;
+        if (c.live) (c.o.update ?? (() => {}))(s, true);
+      }
+      // the big ?
+      const qa = t < 7 ? 0 : t < 7.6 ? popS((t - 7) / 0.6) : t < 10 ? 1 : Math.max(0, 1 - (t - 10) / 0.5);
+      qm.visible = qa > 0.001; qm.scale.setScalar(Math.max(0.0001, qa) * 1.1);
+      qm.position.y = 88 + Math.sin(t * 2.2) * 4; qm.rotation.y = (t - 7) * 1.6;
+    },
+  };
+}
+
 // Names shown in the cart for each colour option (same order as the swatch buttons)
 export const COLOR_NAMES = {
   wand: ['Black & Green', 'Black & White', 'White & Black'],
@@ -1061,6 +1181,7 @@ export const COLOR_NAMES = {
   octo: ['Red Octopus', 'Blue Octopus', 'With handle · Red on Blue', 'With handle · Black, White & Red'],
   alien: ['Green'],
   dragon: ['Red'],
+  secret: ['Blue', 'Purple'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
   pass: ['Black & White', 'Black', 'White'],
@@ -1116,4 +1237,7 @@ export const TOYS = [
   { id: 'dragon', name: 'Baby Dragon', short: 'Baby Dragon',
     tag: '', blurb: '',
     build: buildDragon, duration: 6, price: 3, plateHeight: 112, demoHeight: 90, thumb: { cy: 52, h: 120, t: 0 } },
+  { id: 'secret', name: 'Secret Egg', short: 'Secret Egg',
+    tag: '', blurb: '',
+    build: buildSecretEgg, duration: 12, price: 5, plateHeight: 130, demoHeight: 100, thumb: { cy: 33, h: 76, t: 0 } },
 ];
