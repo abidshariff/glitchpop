@@ -82,6 +82,7 @@ function pickVariant(i, k) {
 }
 function renderSwatches(i) {
   swEl.replaceChildren();
+  if (items[i].toy.variants.length < 2) return;   // a single colour needs no picker
   const toy = items[i].toy, G = toy.groups, cur = G ? toy.variants[items[i].variant].group : 0;
   toy.variants.forEach((v, k) => {
     if (G && v.group !== cur) return;

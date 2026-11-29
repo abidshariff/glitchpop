@@ -1109,21 +1109,17 @@ async function buildSecretEgg() {
       shards.push({ m, o: [mx, my, mz], v: [mx / h * (24 + 20 * a), 78 + 60 * b + my * 0.5, mz / h * (24 + 20 * a) + 18], w: [(a - 0.5) * 10, (b - 0.5) * 10, (c - 0.5) * 10] }); eggG.add(m); }
   }
   eggG.add(base);
-  // the big ?: one clean stroke (a round hook, a straight stem and a round dot) with a cyan → violet → magenta sheen and a soft glow
+  // the big ?: one clean stroke (a round hook, a straight stem and a round dot) in glossy black
   const qm = new THREE.Group();
-  const qmat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.22, metalness: 0.35, emissive: 0x4a2fb0, emissiveIntensity: 0.35 });
+  const qmat = new THREE.MeshStandardMaterial({ color: 0x0d0d12, roughness: 0.22, metalness: 0.3 });
   { const pts = []; for (let a = 200; a >= -72; a -= 8) { const r = a * Math.PI / 180; pts.push(new THREE.Vector3(Math.cos(r) * 17, 50 + Math.sin(r) * 17, 0)); }
     pts.push(new THREE.Vector3(1.2, 27, 0), new THREE.Vector3(0, 19, 0), new THREE.Vector3(0, 13, 0));
-    const curve = new THREE.CatmullRomCurve3(pts), tube = new THREE.TubeGeometry(curve, 160, 3.1, 20, false);
-    const c0 = new THREE.Color(0x35e0ff), c1 = new THREE.Color(0x7c5cff), c2 = new THREE.Color(0xff4fd8), col = [], pa = tube.attributes.position, seg = 21;
-    for (let i = 0; i < pa.count; i++) { const k = Math.floor(i / seg) / 160, c = k < 0.5 ? c0.clone().lerp(c1, k * 2) : c1.clone().lerp(c2, (k - 0.5) * 2); col.push(c.r, c.g, c.b); }
-    tube.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    qm.add(new THREE.Mesh(tube, qmat));
-    for (const [e, c] of [[pts[0], c0], [pts[pts.length - 1], c2]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(3.1, 20, 16), new THREE.MeshStandardMaterial({ color: c, roughness: 0.22, metalness: 0.35, emissive: 0x4a2fb0, emissiveIntensity: 0.35 })); b.position.copy(e); qm.add(b); }
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(4.6, 28, 20), new THREE.MeshStandardMaterial({ color: c2, roughness: 0.22, metalness: 0.35, emissive: 0x7a1f8a, emissiveIntensity: 0.4 })); dot.position.set(0, 0, 0); qm.add(dot);
+    const R = 4.6;
+    qm.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, R, 24, false), qmat));
+    for (const e of [pts[0], pts[pts.length - 1]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 18), qmat); b.position.copy(e); qm.add(b); }
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(6.2, 28, 20), qmat); dot.position.set(0, -1, 0); qm.add(dot);
     qm.children.forEach(c => c.position.y -= 32); }   // centre it
-  const glowTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(150,110,255,.55)'); gr.addColorStop(1, 'rgba(150,110,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv); })();
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(130, 130), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.z = -8; halo.visible = false;
+  const halo = new THREE.Object3D();   // (no glow behind the black ?)
   const chars = [
     { o: alien, sc: 0.62, t0: 2.0, dx: -62, dz: 10, live: true },
     { o: dragon, sc: 0.42, t0: 3.3, dx: 62, dz: 6, live: true },
