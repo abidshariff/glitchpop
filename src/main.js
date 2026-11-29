@@ -133,7 +133,9 @@ async function makeThumb(meta) {
   const cx = meta.thumb.cx ?? 0; cam.position.set(cx, meta.thumb.cy + 8, d); cam.lookAt(cx, meta.thumb.cy, 0);   // cx nudges lopsided icons into the middle
   r.render(sc, cam); const url = r.domElement.toDataURL('image/png'); r.dispose(); r.forceContextLoss(); return url;
 }
-const thumbs = await Promise.all(TOYS.map(makeThumb));
+// browsers allow only ~16 live WebGL contexts, so the icons are drawn a few at a time (each one is released as soon as it is done)
+const thumbs = new Array(TOYS.length);
+{ let next = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (next < TOYS.length) { const i = next++; thumbs[i] = await makeThumb(TOYS[i]); } })); }
 const menu = mountMenu(menuHost, TOYS.map((m, i) => ({ id: m.id, label: m.name, image: thumbs[i], accent: items[i].toy.variants[0].accent })), selectToy);
 const placeChoose = () => { chooseEl.style.top = menuHost.getBoundingClientRect().bottom + 30 + 'px'; };
 menuHost.addEventListener('fit', placeChoose); new ResizeObserver(placeChoose).observe(menuHost); placeChoose();
