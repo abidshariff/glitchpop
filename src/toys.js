@@ -892,7 +892,12 @@ async function buildOcto() {
   const RED = 0xe5252b, BLUE = 0x2f6bff, NEON = 0x39ff14, SKY = 0x2b8cff, LIME = 0x6fe02a, WHITE = 0xf6f1ea, BLACK = 0x1b1b1f;
   const bodyM = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.45, metalness: 0.03 });
   const legM = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.45, metalness: 0.03 });
-  const body = new THREE.Mesh(gb, bodyM);
+  // the body file includes the leg-socket skirt at its bottom: give it the legs' material so the colours split cleanly
+  const SKIRT_Y = -6;
+  const splitBody = (keepLow) => { const pa = gb.attributes.position.array, ia = gb.index.array, keep = [];
+    for (let k = 0; k < ia.length; k += 3) { const yc = (pa[ia[k] * 3 + 1] + pa[ia[k + 1] * 3 + 1] + pa[ia[k + 2] * 3 + 1]) / 3; if ((yc < SKIRT_Y) === keepLow) keep.push(ia[k], ia[k + 1], ia[k + 2]); }
+    const g = gb.clone(); g.setIndex(keep); return g; };
+  const body = new THREE.Mesh(splitBody(false), bodyM);
   // the rod file has a diamond bulge at one end: drop it, the orange nut sits on the bare rod instead
   { const pa = grod.attributes.position.array, ia = grod.index.array, keep = [];
     for (let k = 0; k < ia.length; k += 3) if (pa[ia[k] * 3 + 1] > -50 && pa[ia[k + 1] * 3 + 1] > -50 && pa[ia[k + 2] * 3 + 1] > -50) keep.push(ia[k], ia[k + 1], ia[k + 2]);
@@ -906,7 +911,7 @@ async function buildOcto() {
   // legs: eight chains of 2-3 jointed segments; every joint bends about the leg's tangent
   const legGroups = new Map();
   legSegs.forEach(({ g, r }) => { const key = Math.round((r.ang - 22.5) / 45); if (!legGroups.has(key)) legGroups.set(key, []); legGroups.get(key).push({ g, r }); });
-  const joints = [], pg = new THREE.Group(); pg.add(body);
+  const joints = [], pg = new THREE.Group(); pg.add(body, new THREE.Mesh(splitBody(true), legM));
   for (const segs of legGroups.values()) {
     segs.sort((a, b) => a.r.r - b.r.r);
     const lg = new THREE.Group(); lg.rotation.y = THREE.MathUtils.degToRad(segs[0].r.ang); pg.add(lg);
@@ -933,7 +938,7 @@ async function buildOcto() {
   const plain = new THREE.Group(); plain.add(rod, cap, base);
   const hg = new THREE.Group(); hg.add(handle, rodH); hg.visible = false;
   const model = new THREE.Group(); model.add(plain, hg, pg);
-  const LAY = { plain: { mid: ROD_BOT + ROD_LEN / 2, lo: ROD_BOT + 12, hi: ROD_BOT + ROD_LEN - 13 }, handle: { mid: (HB + ROD_LEN) / 2, lo: HB + 11, hi: HB + ROD_LEN - 13 } };
+  const LAY = { plain: { mid: ROD_BOT + ROD_LEN / 2, lo: ROD_BOT + 12, hi: ROD_BOT + ROD_LEN - 13 }, handle: { mid: (HB + ROD_LEN) / 2, lo: 59 + 12.6, hi: HB + ROD_LEN - 13 } };
   let mode = null; const MID = LAY.plain.mid;
   const flipG = new THREE.Group(); flipG.position.y = MID; model.position.y = -MID; flipG.add(model);
   const spin = new THREE.Group(); spin.add(flipG);
