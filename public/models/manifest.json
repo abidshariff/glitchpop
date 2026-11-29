@@ -943,5 +943,15 @@
   "file": "secret_egg.bin",
   "vertices": 31273,
   "indices": 218247
+ },
+ "dancer": {
+  "file": "dancer.bin",
+  "vertices": 44753,
+  "indices": 272427
+ },
+ "dancer_pin": {
+  "file": "dancer_pin.bin",
+  "vertices": 2212,
+  "indices": 13260
  }
 }

@@ -1174,6 +1174,60 @@ async function buildSecretEgg() {
   };
 }
 
+async function buildBallet() {
+  // A flexi ballerina on a pin: her skirt hangs like a gown at rest and flares open when she twirls.
+  const [gd, gp] = await Promise.all([loadGeometry('dancer'), loadGeometry('dancer_pin')]);
+  const PINK = 0xff6fae;
+  const bend = { uBend: { value: -0.85 }, uR0: { value: 14 } };
+  const skirtM = new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.42, metalness: 0.04, side: THREE.DoubleSide });
+  skirtM.onBeforeCompile = sh => {   // same shader trick as the star disc: everything of the skirt beyond the waist swings down by uBend
+    Object.assign(sh.uniforms, bend);
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'uniform float uBend; uniform float uR0;\nvoid main() {')
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        { float r = length(position.xz); float ph = (r > uR0 && position.y < 0.) ? uBend : 0.;
+          vec2 d = r > 1e-4 ? position.xz / r : vec2(0.);
+          float nr = dot(objectNormal.xz, d); float ny = objectNormal.y;
+          float nr2 = nr * cos(ph) - ny * sin(ph); float ny2 = nr * sin(ph) + ny * cos(ph);
+          vec2 nt = objectNormal.xz - d * nr;
+          objectNormal = vec3(d.x * nr2 + nt.x, ny2, d.y * nr2 + nt.y); }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float r = length(position.xz); float a = uBend; float e = max(0., r - uR0);
+          if (position.y < 0. && r > uR0) {
+            transformed.xz = position.xz * ((uR0 + e * cos(a)) / r);
+            transformed.y = position.y + e * sin(a); } }`);
+  };
+  const dancer = new THREE.Mesh(gd, skirtM);
+  const pin = new THREE.Mesh(gp, new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.42, metalness: 0.04 }));
+  pin.position.y = 30;                                   // base bottom on the floor
+  const dg = new THREE.Group(); dg.add(dancer);
+  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin); spin.add(pin, dg);
+  const CYCLE = 8, WSPIN = 2 * Math.PI * 2.2, HANG = -0.85, FLARE = -0.12, WAIST = 63;
+  const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const omega = t => WSPIN * sm((t - 1.0) / 1.2) * (1 - sm((t - 5.0) / 1.6));
+  const N = 1600, tab = new Float32Array(N + 1);
+  for (let i = 0, a = 0; i <= N; i++) { tab[i] = a; a += omega(i / N * CYCLE) * CYCLE / N; }
+  const K = 2 * Math.PI * Math.round(tab[N] / (2 * Math.PI)) / tab[N];
+  const thetaAt = t => { const f = t / CYCLE * N, i = Math.min(N - 1, Math.floor(f)); return K * (tab[i] + (tab[i + 1] - tab[i]) * (f - i)); };
+  const css = n => '#' + n.toString(16).padStart(6, '0');
+  return {
+    root, spin, mats: [skirtM, pin.material], roles: { body: skirtM, pin: pin.material },
+    swatchShape: 'wide',
+    variants: [{ accent: '#ff8fc4', swatch: [css(PINK)], colors: { body: PINK, pin: PINK } }],
+    natural: 130, anim: 130, animCentre: 62,
+    update(s, animated) {
+      if (!animated) { bend.uBend.value = HANG; dg.position.y = WAIST + 20.5; dancer.rotation.y = -0.5; spin.rotation.y = 0; return; }
+      const t = ((s % CYCLE) + CYCLE) % CYCLE;
+      const f = omega(t) / WSPIN;                                           // 0 = still, 1 = full twirl
+      bend.uBend.value = HANG + (FLARE - HANG) * Math.pow(f, 0.8);
+      dg.position.y = WAIST + 20.5 + 6 * f + 0.8 * Math.sin(t * 5) * f;     // she rises a little on the pin as she twirls
+      dancer.rotation.y = thetaAt(t);
+      dg.rotation.x = 0.03 * f * Math.sin(t * 9); dg.rotation.z = 0.03 * f * Math.cos(t * 9);
+      spin.rotation.y = 0.35 * Math.sin(s * 2 * Math.PI / CYCLE);
+    },
+  };
+}
+
 // Names shown in the cart for each colour option (same order as the swatch buttons)
 export const COLOR_NAMES = {
   wand: ['Black & Green', 'Black & White', 'White & Black'],
@@ -1185,6 +1239,7 @@ export const COLOR_NAMES = {
   alien: ['Green'],
   dragon: ['Red'],
   secret: ['White'],
+  ballet: ['Pink'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
   pass: ['Black & White', 'Black', 'White'],
@@ -1243,4 +1298,7 @@ export const TOYS = [
   { id: 'secret', name: 'Secret Egg', short: 'Secret Egg',
     tag: '', blurb: '',
     build: buildSecretEgg, duration: 12, price: 5, plateHeight: 130, demoHeight: 100, thumb: { cy: 33, h: 76, t: 0 } },
+  { id: 'ballet', name: 'Spinning Ballet Dancer', short: 'Ballet Dancer',
+    tag: '', blurb: '',
+    build: buildBallet, duration: 8, price: 10, plateHeight: 126, demoHeight: 100, thumb: { cy: 62, h: 140, t: 0 } },
 ];
