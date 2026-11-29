@@ -822,17 +822,17 @@ async function buildIce() {
   const root = new THREE.Group(); root.add(spin);
   const css = n => '#' + n.toString(16).padStart(6, '0');
   const v = (c, k, accent) => ({ accent, swatch: [css(c), css(k)], colors: { cone: c, cream: k } });
-  const LOOP_S = 8, sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-  // opening overshoots (the spire whips out past its stop) and rings; closing is quick and soft
+  const LOOP_S = 7.5, sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  // the swish throws the leaves out with a spring (overshoot, then settle); when the cone comes back upright gravity drops them
   const open = tau => (tau <= 0 ? 0 : 1 - Math.exp(-8 * tau) * (Math.cos(17 * tau) + 0.47 * Math.sin(17 * tau)));
   const STEP = 8.5;
-  function pose(u, bend) {   // u: 0 = closed swirl, 1 = fully popped spire; bend: how much the spire curls over to one side
+  function pose(u, droop) {   // u: 0 = closed swirl, 1 = fully out along the axis; droop: sag of the long spire under gravity
     leaves.forEach((l, k) => {
-      const e = Math.max(0, Math.min(1.2, u * (1 + 0.0 * k)));
+      const e = Math.max(0, Math.min(1.2, u));
       l.h.position.y = e * k * STEP;
-      l.h.rotation.y = e * k * 0.12;                         // the stack keeps a slow screw twist, like the video
-      l.h.rotation.z = bend * e * k * 0.045;
-      l.h.position.x = bend * e * k * k * 0.3;
+      l.h.rotation.y = e * k * 0.12;                         // keeps the slow screw twist
+      l.h.rotation.z = -droop * e * k * 0.03;
+      l.h.position.x = droop * e * k * k * 0.22;
     });
   }
   pose(0, 0);
@@ -841,17 +841,33 @@ async function buildIce() {
     roles: { cone: cone.material, cream: creamMat },
     swatchShape: 'wide',
     variants: [v(BLACK, PINK, '#ff8fc0'), v(RED, WHITE, '#ff6a4d')],
-    natural: 225, anim: 225, animCentre: 100,
+    natural: 245, anim: 245, animCentre: 100,
     update(s, animated) {
       if (!animated) { pose(0, 0); wrist.rotation.set(0, 0, 0); spin.rotation.y = 0.3; return; }
       const t = ((s % LOOP_S) + LOOP_S) % LOOP_S;
-      // two flicks per loop: hold the swirl, snap the wrist (cone jerks to one side and back), spire pops out and flops over, settles back
-      const flick = (t0) => { const a = t - t0; return { a, u: a < 0 ? 0 : a < 0.5 ? open(a) : a < 2.2 ? 1 + 0.03 * Math.sin(a * 6) : 1 - sm((a - 2.2) / 0.5), wr: a < 0 ? 0 : a < 0.18 ? -0.5 * sm(a / 0.18) : a < 2.0 ? -0.5 + 0.9 * (1 - Math.exp(-(a - 0.18) * 2.2)) * (1 + 0.15 * Math.cos((a - 0.18) * 7)) : 0.4 * (1 - sm((a - 2.0) / 0.7)) }; };
-      const f1 = flick(0.8), f2 = flick(4.6);
-      const f = t >= 4.6 ? f2 : f1, dir = t >= 4.6 ? -1 : 1;
-      const u = Math.max(0, Math.min(1.2, (t >= 4.6 ? f2.u : f1.u)));
-      pose(u, dir * Math.min(1, u) * 0.9);
-      wrist.rotation.z = dir * f.wr * (u > 0.01 || f.a < 3 ? 1 : 0);
+      // like the katana: hold upright and closed, a small pull-back, then one fast swish that throws the cream out along the cone;
+      // it hangs out sideways, then the cone swings back upright and the cream falls back down by gravity into a swirl
+      const T_HOLD = 1.0, T_SWISH = 1.45, T_BACK = 4.3, T_UP = 5.1;
+      let ang = 0, u = 0, droop = 0;
+      if (t < T_HOLD) { ang = 0.03 * Math.sin(t * 3); }
+      else if (t < T_SWISH) { ang = 0.18 * sm((t - T_HOLD) / (T_SWISH - T_HOLD)); }                    // pull-back
+      else if (t < T_BACK) {
+        const q = t - T_SWISH, sw = Math.min(1, q / 0.22);
+        ang = 0.18 - 1.33 * (sw * sw * (3 - 2 * sw)) + (q > 0.22 ? 0.12 * Math.exp(-(q - 0.22) * 4) * Math.cos((q - 0.22) * 11) : 0);      // quick swing to horizontal, small bounce
+        u = open(q - 0.05);
+        droop = Math.min(1, q * 1.5) * Math.abs(Math.sin(ang));
+      } else if (t < T_UP) {
+        const p = (t - T_BACK) / (T_UP - T_BACK);
+        ang = -1.15 * (1 - sm(p));                                                                      // cone swings back up
+        const fall = Math.pow(sm(Math.min(1, p * 1.25)), 2.2);                                          // cream starts to drop once the cone is steep enough
+        u = 1 - fall; droop = (1 - p) * Math.abs(Math.sin(ang));
+      } else {
+        const r = t - T_UP;                                                                             // landed: a small squash-and-settle
+        ang = 0; u = r < 0.5 ? 0.05 * Math.exp(-r * 8) * Math.abs(Math.sin(r * 24)) : 0; droop = 0;
+      }
+      pose(u, droop);
+      wrist.rotation.z = ang;
+      wrist.position.x = 50 * Math.sin(ang);                  // keep the long swung-out spire inside the frame
       spin.rotation.y = 0.25 * Math.sin(s * 2 * Math.PI / LOOP_S);
     },
   };
@@ -913,5 +929,5 @@ export const TOYS = [
     build: buildAlien, duration: 10, price: 3, plateHeight: 124, demoHeight: 110, thumb: { cy: 28, h: 62, t: 0 } },
   { id: 'ice', name: 'Ice Cream Spinner', short: 'Ice Cream Spinner',
     tag: '', blurb: '',
-    build: buildIce, duration: 8, price: 6, plateHeight: 128, demoHeight: 110, thumb: { cy: 63, h: 142, t: 0 } },
+    build: buildIce, duration: 7.5, price: 6, plateHeight: 128, demoHeight: 110, thumb: { cy: 63, h: 142, t: 0 } },
 ];
