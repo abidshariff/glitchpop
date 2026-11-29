@@ -916,7 +916,7 @@ async function buildOcto() {
     });
     joints.push(chain);
   }
-  const SLIDE_MIN = ROD_BOT + 15, SLIDE_MAX = ROD_BOT + ROD_LEN - 13, CYCLE = 12;
+  const SLIDE_MIN = ROD_BOT + 9, SLIDE_MAX = ROD_BOT + ROD_LEN - 13, CYCLE = 12;
   const SPIN_STEPS = 1440, spinTab = new Float32Array(SPIN_STEPS + 1);
   for (let i = 0, a = 0; i <= SPIN_STEPS; i++) {
     spinTab[i] = a; const t = (i / SPIN_STEPS) * CYCLE; let q = 0;
