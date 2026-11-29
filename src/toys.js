@@ -803,12 +803,67 @@ async function buildAlien() {
   };
 }
 
+async function buildIce() {
+  // A pop-up ice-cream cone: the cream is 8 curled leaves. Closed, they form a soft-serve swirl. A flick of the wrist throws the
+  // leaves up the cone's axis into a tall twisted spire that whips over, then the swirl settles back down.
+  const names = ['ic_cone', ...Array.from({ length: 8 }, (_, k) => 'ic_leaf' + k)];
+  const [gc, ...gl] = await Promise.all(names.map(n => loadGeometry(n)));
+  const man = await manifest;
+  const BLACK = 0x17171c, PINK = 0xff3fa4, RED = 0xe5231a, WHITE = 0xf6f1ea;
+  const cone = mesh(gc, BLACK, 0.5);
+  cone.position.y = 35.9;                                    // cone point on y = 0, its rim at y = 71.8
+  const creamMat = new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.42, metalness: 0, side: THREE.DoubleSide });
+  const leaves = gl.map((g, k) => { const m = new THREE.Mesh(g, creamMat); const h = new THREE.Group(); h.add(m); return { h, a: man['ic_leaf' + k].angle }; });
+  const A0 = leaves[0].a;
+  const creamG = new THREE.Group(); creamG.position.y = 71.8 + 27.5; leaves.forEach(l => creamG.add(l.h));
+  const model = new THREE.Group(); model.add(cone, creamG); model.position.y = -71.8;
+  const wrist = new THREE.Group(); wrist.add(model); wrist.position.y = 30; model.position.y = -30;   // the wrist flick pivots in the hand, low on the cone
+  const spin = new THREE.Group(); spin.add(wrist);
+  const root = new THREE.Group(); root.add(spin);
+  const css = n => '#' + n.toString(16).padStart(6, '0');
+  const v = (c, k, accent) => ({ accent, swatch: [css(c), css(k)], colors: { cone: c, cream: k } });
+  const LOOP_S = 8, sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  // opening overshoots (the spire whips out past its stop) and rings; closing is quick and soft
+  const open = tau => (tau <= 0 ? 0 : 1 - Math.exp(-8 * tau) * (Math.cos(17 * tau) + 0.47 * Math.sin(17 * tau)));
+  const STEP = 8.5;
+  function pose(u, bend) {   // u: 0 = closed swirl, 1 = fully popped spire; bend: how much the spire curls over to one side
+    leaves.forEach((l, k) => {
+      const e = Math.max(0, Math.min(1.2, u * (1 + 0.0 * k)));
+      l.h.position.y = e * k * STEP;
+      l.h.rotation.y = e * k * 0.12;                         // the stack keeps a slow screw twist, like the video
+      l.h.rotation.z = bend * e * k * 0.045;
+      l.h.position.x = bend * e * k * k * 0.3;
+    });
+  }
+  pose(0, 0);
+  return {
+    root, spin, mats: [cone.material, creamMat],
+    roles: { cone: cone.material, cream: creamMat },
+    swatchShape: 'wide',
+    variants: [v(BLACK, PINK, '#ff8fc0'), v(RED, WHITE, '#ff6a4d')],
+    natural: 225, anim: 225, animCentre: 100,
+    update(s, animated) {
+      if (!animated) { pose(0, 0); wrist.rotation.set(0, 0, 0); spin.rotation.y = 0.3; return; }
+      const t = ((s % LOOP_S) + LOOP_S) % LOOP_S;
+      // two flicks per loop: hold the swirl, snap the wrist (cone jerks to one side and back), spire pops out and flops over, settles back
+      const flick = (t0) => { const a = t - t0; return { a, u: a < 0 ? 0 : a < 0.5 ? open(a) : a < 2.2 ? 1 + 0.03 * Math.sin(a * 6) : 1 - sm((a - 2.2) / 0.5), wr: a < 0 ? 0 : a < 0.18 ? -0.5 * sm(a / 0.18) : a < 2.0 ? -0.5 + 0.9 * (1 - Math.exp(-(a - 0.18) * 2.2)) * (1 + 0.15 * Math.cos((a - 0.18) * 7)) : 0.4 * (1 - sm((a - 2.0) / 0.7)) }; };
+      const f1 = flick(0.8), f2 = flick(4.6);
+      const f = t >= 4.6 ? f2 : f1, dir = t >= 4.6 ? -1 : 1;
+      const u = Math.max(0, Math.min(1.2, (t >= 4.6 ? f2.u : f1.u)));
+      pose(u, dir * Math.min(1, u) * 0.9);
+      wrist.rotation.z = dir * f.wr * (u > 0.01 || f.a < 3 ? 1 : 0);
+      spin.rotation.y = 0.25 * Math.sin(s * 2 * Math.PI / LOOP_S);
+    },
+  };
+}
+
 // Names shown in the cart for each colour option (same order as the swatch buttons)
 export const COLOR_NAMES = {
   wand: ['Black & Green', 'Black & White', 'White & Black'],
   egg: ['Green', 'Pink', 'Red', 'White'],
   star: ['Red', 'Orange', 'Green'],
   donut: ['Orange', 'Pink', 'Green', 'Brown'],
+  ice: ['Black & Pink', 'Red & White'],
   alien: ['Green'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
@@ -856,4 +911,7 @@ export const TOYS = [
   { id: 'alien', name: 'Cute Alien', short: 'Cute Alien',
     tag: '', blurb: '',
     build: buildAlien, duration: 10, price: 3, plateHeight: 124, demoHeight: 110, thumb: { cy: 28, h: 62, t: 0 } },
+  { id: 'ice', name: 'Ice Cream Spinner', short: 'Ice Cream Spinner',
+    tag: '', blurb: '',
+    build: buildIce, duration: 8, price: 6, plateHeight: 128, demoHeight: 110, thumb: { cy: 63, h: 142, t: 0 } },
 ];
