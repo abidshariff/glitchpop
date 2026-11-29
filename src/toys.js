@@ -998,7 +998,7 @@ async function buildDragon() {
   torso.add(at(ell(25, 17, 30, bodyM), 0, 17, 0));
   // spine spikes along the back
   for (let k = 0; k < 5; k++) {   // sit each spike on the curved back (the torso is an ellipsoid), tilted along the slope
-    const z = 17 - k * 9, surf = 17 + 17 * Math.sqrt(1 - (z / 30) ** 2), sp = at(cone(3, 7.5, spikeM, 8), 0, surf + 2, z);
+    const z = 17 - k * 9, surf = 17 + 17 * Math.sqrt(1 - (z / 30) ** 2), sp = at(cone(2.1, 5, spikeM, 8), 0, surf + 1.2, z);
     sp.rotation.x = -z / 30 * 0.5; torso.add(sp);
   }
   // wings: flat red cones folded up and back
