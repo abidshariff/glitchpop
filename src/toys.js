@@ -790,15 +790,15 @@ async function buildAlien() {
     variants: [v(GREEN, '#5fe0a0')],
     natural: 76, anim: 76, animCentre: 33,
     update(s, animated) {
-      const k = 2 * Math.PI / LOOP_S;
+      const k = 2 * Math.PI / LOOP_S * 1.7;                        // faster, livelier wiggle
       if (!animated) { spin.rotation.y = 0.45; headG.rotation.set(0, 0.25, 0); upG.rotation.set(0, 0.15, 0); lower.rotation.set(0, 0, 0); sway.rotation.set(0, 0, 0); return; }
       spin.rotation.y = 0.9 * Math.sin(s * k);                          // turns to show off every side
       headG.rotation.set(0.12 * Math.sin(s * k * 3), 0.55 * Math.sin(s * k * 2 + 0.6), 0.1 * Math.sin(s * k * 3 + 1.2));   // curious head tilts and nods
       // the upper body twists and leans on the hips while the legs shift the other way
-      upG.rotation.set(0.1 * Math.sin(s * k * 3 + 0.4), 0.45 * Math.sin(s * k * 2 + 1.8), 0.09 * Math.sin(s * k * 3 + 2));
+      upG.rotation.set(0.12 * Math.sin(s * k * 3 + 0.4), 0.5 * Math.sin(s * k * 2 + 1.8), 0.11 * Math.sin(s * k * 3 + 2));
       lower.rotation.set(0, -0.22 * Math.sin(s * k * 2 + 1.8), 0);
       sway.rotation.set(0, 0, 0);
-      model.position.y = 25.1 + 0.5 * Math.abs(Math.sin(s * k * 3));    // a little bounce
+      model.position.y = 25.1 + 0.7 * Math.abs(Math.sin(s * k * 3));    // a little bounce
     },
   };
 }
