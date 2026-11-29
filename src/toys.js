@@ -1212,8 +1212,8 @@ async function buildBallet() {
   const css = n => '#' + n.toString(16).padStart(6, '0');
   return {
     root, spin, mats: [skirtM], roles: { body: skirtM },
-    swatchShape: 'wide',
-    variants: [{ accent: '#ff8fc4', swatch: [css(PINK)], colors: { body: PINK } }],
+    swatchShape: 'wide', glowBoost: 0.72,
+    variants: [{ accent: '#ff8fc4', swatch: [css(PINK)], colors: { body: PINK } }, { accent: '#d9d6ee', swatch: ['#f4f4f6'], colors: { body: 0xf4f4f6 } }],
     natural: 138, anim: 138, animCentre: 55,
     update(s, animated) {
       const place = (amt, f) => { const a = (HANG + 0.22 * f) * amt; bend.uBend.value = a; dg.position.y = FLOOR + DROOP * Math.sin(-a); };   // hem always rests on the floor
@@ -1237,7 +1237,7 @@ export const COLOR_NAMES = {
   alien: ['Green'],
   dragon: ['Red'],
   secret: ['White'],
-  ballet: ['Pink'],
+  ballet: ['Pink', 'White'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
   pass: ['Black & White', 'Black', 'White'],
