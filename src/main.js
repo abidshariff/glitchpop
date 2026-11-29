@@ -142,6 +142,8 @@ menuHost.addEventListener('fit', placeChoose); new ResizeObserver(placeChoose).o
 const infoEl = document.getElementById('info');
 
 function resize() {
+  // big retina screens (13" iPad = 5.7M pixels at 2x) are capped to ~3.2M drawn pixels so the GPU never gets overloaded
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(3.2e6 / (innerWidth * innerHeight))));
   renderer.setSize(innerWidth, innerHeight, true); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); placeChoose();
 }
 addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
