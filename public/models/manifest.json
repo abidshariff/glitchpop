@@ -953,5 +953,10 @@
   "file": "dancer_pin.bin",
   "vertices": 2212,
   "indices": 13260
+ },
+ "degg_fin": {
+  "file": "degg_fin.bin",
+  "vertices": 9475,
+  "indices": 57051
  }
 }

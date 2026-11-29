@@ -1226,6 +1226,69 @@ async function buildBallet() {
   };
 }
 
+async function buildTwistEgg() {
+  // Twisty dragon egg: 16 identical scaly fins around an axis. It stretches into a long twisted spiral, spins, and snaps back into an egg.
+  const geo = (await loadGeometry('degg_fin')).clone();
+  { const P = geo.attributes.position, col = new Float32Array(P.count * 3), c = new THREE.Color();   // rainbow by height (used by the rainbow option)
+    const stops = [[0, 0x6fd23a], [0.28, 0x28c9d6], [0.5, 0x3d6dff], [0.72, 0x9a4dff], [1, 0xff5fb0]];
+    for (let i = 0; i < P.count; i++) {
+      const h = Math.min(1, Math.max(0, P.getY(i) / 61.4)); let k = 0; while (k < stops.length - 2 && h > stops[k + 1][0]) k++;
+      const a = stops[k], b = stops[k + 1]; c.set(a[1]).lerp(new THREE.Color(b[1]), (h - a[0]) / (b[0] - a[0]));
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+  const U = { uStretch: { value: 0 }, uTwist: { value: 0 }, uRainbow: { value: 0 } };
+  const rainbow = { color: new THREE.Color(0, 0, 0) };   // role object: its red channel drives uRainbow so colour options can fade to the rainbow
+  const mats = [], fins = [], FINS = 16, root = new THREE.Group(), spin = new THREE.Group(), eggG = new THREE.Group();
+  const mk = k => {
+    const m = new THREE.MeshStandardMaterial({ color: 0xe0242d, roughness: 0.42, metalness: 0.06, vertexColors: true, side: THREE.DoubleSide });
+    m.userData.ang = k * 22.5 * Math.PI / 180;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U); sh.uniforms.uAng = { value: m.userData.ang };
+      sh.vertexShader = sh.vertexShader
+        .replace('void main() {', `uniform float uStretch; uniform float uTwist; uniform float uRainbow; uniform float uAng;
+          vec3 twistP(vec3 p, out float ang) {
+            float ca = cos(uAng), sa = sin(uAng); p = vec3(p.x * ca - p.z * sa, p.y, p.x * sa + p.z * ca);   // this fin's place around the axis
+            float t = (p.y - 30.7) / 30.7; ang = uTwist * t;
+            p.x *= 1.0 - 0.8 * uStretch; p.z *= 1.0 + 0.5 * uStretch; p.y = p.y * (1.0 + 1.1 * uStretch);   // the egg is pulled out into a flat band that then twists
+            float c = cos(ang), s = sin(ang); return vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+          }
+          void main() {`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          float aN; { float ca = cos(uAng), sa = sin(uAng); vec3 n0 = vec3(objectNormal.x * ca - objectNormal.z * sa, objectNormal.y, objectNormal.x * sa + objectNormal.z * ca);
+            float t = (position.y - 30.7) / 30.7; aN = uTwist * t; float c = cos(aN), s = sin(aN); objectNormal = vec3(n0.x * c - n0.z * s, n0.y, n0.x * s + n0.z * c); }`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n          { float aT; transformed = twistP(position, aT); }')
+        .replace('#include <color_vertex>', '#include <color_vertex>\n          #ifdef USE_COLOR\n          vColor.rgb = mix(vec3(1.0), color.rgb, uRainbow);\n          #endif');
+    };
+    m.customProgramCacheKey = () => 'twistegg';
+    return m;
+  };
+  for (let k = 0; k < FINS; k++) { const m = mk(k); mats.push(m); const f = new THREE.Mesh(geo, m); f.frustumCulled = false; fins.push(f); eggG.add(f); }
+  eggG.position.y = -30.7; const lift = new THREE.Group(); lift.add(eggG); lift.position.y = 30.7;
+  spin.add(lift); root.add(spin);
+  const css = n => '#' + n.toString(16).padStart(6, '0');
+  const solid = (hex, accent) => ({ accent, swatch: [css(hex)], colors: { body: hex, rainbow: 0x000000 } });
+  const CYCLE = 9, sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const out = {
+    root, spin, mats, roles: { body: { get color() { return mats[0].color; } }, rainbow },
+    swatchShape: 'wide',
+    variants: [solid(0xe0242d, '#ff5a5f'), solid(0x2fc96a, '#4fe08a'), { accent: '#9a7dff', swatch: ['#6fd23a', '#28c9d6', '#9a4dff', '#ff5fb0'], colors: { body: 0xffffff, rainbow: 0xffffff } }],
+    natural: 136, anim: 136, animCentre: 40,
+    update(s, animated) {
+      mats.forEach(m => m.color.copy(mats[0].color));
+      U.uRainbow.value = rainbow.color.r;
+      if (!animated) { U.uStretch.value = 0; U.uTwist.value = 0; spin.rotation.y = -0.4; return; }
+      const t = ((s % CYCLE) + CYCLE) % CYCLE;
+      // 0-1 sits as an egg · 1-3.2 pulled out into a long twisted spiral · 3.2-5.6 spiral spins and twists further · 5.6-7.6 springs back · rest
+      let st = sm((t - 1) / 2.2) * (1 - sm((t - 5.6) / 1.9)), tw = (sm((t - 1) / 2.2) * 5.2 + 3.2 * Math.sin(Math.max(0, t - 3.2) * 1.5) * sm((t - 3.2) / 0.5)) * (1 - sm((t - 5.6) / 1.9));
+      if (t > 7.5 && t < 8.6) { const u = (t - 7.5) / 1.1; st += 0.05 * Math.sin(u * Math.PI * 3) * (1 - u); }   // little bounce as it settles
+      U.uStretch.value = st; U.uTwist.value = tw;
+      spin.rotation.y = -0.4 + t * (2 * Math.PI / CYCLE) * 1.0 * (st * 0.9 + 0.1);
+    },
+  };
+  return out;
+}
+
 // Names shown in the cart for each colour option (same order as the swatch buttons)
 export const COLOR_NAMES = {
   wand: ['Black & Green', 'Black & White', 'White & Black'],
@@ -1238,6 +1301,7 @@ export const COLOR_NAMES = {
   dragon: ['Red'],
   secret: ['White'],
   ballet: ['Pink', 'White'],
+  degg: ['Red', 'Green', 'Rainbow'],
   ghosts: ['Large', 'Medium', 'Small'],
   katana: ['Orange & Black', 'Black & Orange', 'Orange', 'Black'],
   pass: ['Black & White', 'Black', 'White'],
@@ -1299,4 +1363,7 @@ export const TOYS = [
   { id: 'ballet', name: 'Spinning Ballet Dancer', short: 'Ballet Dancer',
     tag: '', blurb: '',
     build: buildBallet, duration: 9, price: 10, plateHeight: 126, demoHeight: 100, thumb: { cy: 55, h: 125, t: 0 } },
+  { id: 'degg', name: 'Twisty Dragon Egg', short: 'Dragon Egg',
+    tag: '', blurb: '',
+    build: buildTwistEgg, duration: 9, price: 8, plateHeight: 126, demoHeight: 100, thumb: { cy: 31, h: 70, t: 0 } },
 ];
