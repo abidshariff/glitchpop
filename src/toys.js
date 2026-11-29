@@ -686,7 +686,7 @@ async function buildKatana() {
     variants: [v(ORANGE, BLACK, '#ff9a4a'), v(BLACK, ORANGE, '#ff9a4a'), v(ORANGE, ORANGE, '#ff9a4a'), v(BLACK, BLACK, '#8a8f9c')],
     natural: 410, anim: 410, animCentre: 205,
     update(s, animated) {
-      if (!animated) { bladeMat.color.set(0x9aa0ae); q.fill(0.85); bend(q, 0); swing.rotation.z = 0.78; spin.rotation.y = 0; place.position.set(70, 150, 0); return; }
+      if (!animated) { bladeMat.color.set(0x9aa0ae); q.fill(0.85); bend(q, 0); swing.rotation.z = 0; spin.rotation.y = 0; place.position.set(0, 60, 0); return; }
       // when the product is picked the sword first sits completely closed while it comes out of the printer; the swish starts after that
       const t = (((Math.max(0, s - 1.9)) % LOOP_S) + LOOP_S) % LOOP_S;
       // swing angle: 0 = sword upright, pi/2 = pointing sideways. Pull back a touch, then a fast swish forward that overshoots
@@ -1032,7 +1032,7 @@ export const TOYS = [
     build: buildPass, duration: 12, price: 5, plateHeight: 126, demoHeight: 110, thumb: { cy: 30, h: 76, t: 0 } },
   { id: 'katana', name: 'Dragonite Katana', short: 'Katana',
     tag: '', blurb: '',
-    build: buildKatana, duration: 7, price: 12, plateHeight: 132, demoHeight: 110, thumb: { cy: 150, h: 340, t: 0, cx: 40 } },
+    build: buildKatana, duration: 7, price: 12, plateHeight: 132, demoHeight: 110, thumb: { cy: 175, h: 440, t: 0 } },
   { id: 'ghosts', name: 'Slinky Ghosts', short: 'Slinky Ghosts',
     tag: '', blurb: '',
     build: buildGhosts, duration: 6, price: 3, plateHeight: 124, demoHeight: 110, thumb: { cy: 37, h: 92, t: 0 } },
