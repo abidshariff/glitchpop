@@ -993,11 +993,14 @@ async function buildDragon() {
   const cone = (r, h, mat, seg = 12) => new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat);
   const at = (o, x, y, z) => (o.position.set(x, y, z), o);
   const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin);
-  spin.position.y = 34; root.rotation.x = 0.42;   // lifted into the middle of the frame and tipped to show the back
+  spin.position.y = 50; root.rotation.x = 0.42;   // lifted into the middle of the frame and tipped to show the back
   const torso = new THREE.Group(); spin.add(torso);   // pivots at the shoulders
   torso.add(at(ell(25, 17, 30, bodyM), 0, 17, 0));
   // spine spikes along the back
-  for (let k = 0; k < 5; k++) torso.add(at(cone(2.6, 6, spikeM, 8), 0, 32 - k * 0.3, 20 - k * 11));
+  for (let k = 0; k < 5; k++) {   // sit each spike on the curved back (the torso is an ellipsoid), tilted along the slope
+    const z = 17 - k * 9, surf = 17 + 17 * Math.sqrt(1 - (z / 30) ** 2), sp = at(cone(3, 7.5, spikeM, 8), 0, surf + 2, z);
+    sp.rotation.x = -z / 30 * 0.5; torso.add(sp);
+  }
   // wings: flat red cones folded up and back
   for (const sd of [-1, 1]) {
     const w = cone(12, 27, bodyM, 14); w.scale.z = 0.28; w.position.set(sd * 20, 34, -10); w.rotation.set(-0.25, 0, -sd * 0.5); torso.add(w);
@@ -1036,7 +1039,7 @@ async function buildDragon() {
     root, spin, mats: [bodyM, spikeM, hornM], roles: { body: bodyM, spike: spikeM, horn: hornM },
     swatchShape: 'wide',
     variants: [v(RED, BLACK, WHITE, '#ff5a6a')],
-    natural: 142, anim: 142, animCentre: 45,
+    natural: 168, anim: 168, animCentre: 45,
     update(s, animated) {
       if (!animated) { spin.rotation.y = base; torso.rotation.set(0, 0, 0); neck.rotation.set(0, 0, 0); tail.forEach(g => g.rotation.set(0, 0, 0)); return; }
       const w = 2 * Math.PI / 3;                                           // one wiggle every 3 s, loops every 6 s
