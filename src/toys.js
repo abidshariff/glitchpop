@@ -888,13 +888,17 @@ async function loadOctLegs() {
 async function buildOcto() {
   // The same toy as the pumpkin wand with a mini octopus on a twisted rod: the octopus slides up and down, the wand flips over,
   // and the eight jointed legs fall under gravity when it stops and fly out flat while it spins.
-  const [gb, gcap, grod, legSegs] = await Promise.all([loadGeometry('oct_body'), loadGeometry('oct_cap'), loadGeometry('oct_rod'), loadOctLegs()]);
+  let [gb, gcap, grod, legSegs] = await Promise.all([loadGeometry('oct_body'), loadGeometry('oct_cap'), loadGeometry('oct_rod'), loadOctLegs()]);
   const TEAL = 0x6fd3c0, AMBER = 0xffb020, ORANGE = 0xff8a1f, WHITE = 0xf6f1ea;
   const bodyM = new THREE.MeshStandardMaterial({ color: TEAL, roughness: 0.45, metalness: 0.03 });
   const body = new THREE.Mesh(gb, bodyM);
+  // the rod file has a diamond bulge at one end: drop it, the orange nut sits on the bare rod instead
+  { const pa = grod.attributes.position.array, ia = grod.index.array, keep = [];
+    for (let k = 0; k < ia.length; k += 3) if (pa[ia[k] * 3 + 1] > -50 && pa[ia[k + 1] * 3 + 1] > -50 && pa[ia[k + 2] * 3 + 1] > -50) keep.push(ia[k], ia[k + 1], ia[k + 2]);
+    grod = grod.clone(); grod.setIndex(keep); }
   const rod = mesh(grod, AMBER, 0.45), cap = mesh(gcap, WHITE, 0.45), base = mesh(gcap, ORANGE, 0.45);
-  const ROD_BOT = 9.2, ROD_LEN = 120.8;
-  rod.position.y = ROD_BOT + ROD_LEN / 2; cap.position.y = ROD_BOT + ROD_LEN + 4.6; base.position.y = ROD_BOT - 4.6; base.rotation.x = Math.PI;
+  const ROD_BOT = 9.2, ROD_LEN = 110.4;
+  rod.position.y = ROD_BOT + 50; cap.position.y = ROD_BOT + ROD_LEN + 4.6; base.position.y = ROD_BOT - 4.6; base.rotation.x = Math.PI;
   // legs: eight chains of 2-3 jointed segments; every joint bends about the leg's tangent
   const legGroups = new Map();
   legSegs.forEach(({ g, r }) => { const key = Math.round((r.ang - 22.5) / 45); if (!legGroups.has(key)) legGroups.set(key, []); legGroups.get(key).push({ g, r }); });
@@ -912,7 +916,7 @@ async function buildOcto() {
     });
     joints.push(chain);
   }
-  const SLIDE_MIN = ROD_BOT + 24, SLIDE_MAX = ROD_BOT + ROD_LEN - 13, CYCLE = 12;
+  const SLIDE_MIN = ROD_BOT + 15, SLIDE_MAX = ROD_BOT + ROD_LEN - 13, CYCLE = 12;
   const SPIN_STEPS = 1440, spinTab = new Float32Array(SPIN_STEPS + 1);
   for (let i = 0, a = 0; i <= SPIN_STEPS; i++) {
     spinTab[i] = a; const t = (i / SPIN_STEPS) * CYCLE; let q = 0;
