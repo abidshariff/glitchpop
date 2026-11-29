@@ -139,9 +139,9 @@ menuHost.addEventListener('fit', placeChoose); new ResizeObserver(placeChoose).o
 const infoEl = document.getElementById('info');
 
 function resize() {
-  renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); placeChoose();
+  renderer.setSize(innerWidth, innerHeight, true); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); placeChoose();
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
 setUI(false);
 // ── shop: price, quantity and add to cart ──
 const buyEl = document.getElementById('buy'), qval = document.getElementById('qval'), cartEl = document.getElementById('cart');
