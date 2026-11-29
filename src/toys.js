@@ -1115,5 +1115,5 @@ export const TOYS = [
     build: buildOcto, duration: 12, price: 5, plateHeight: 128, demoHeight: 110, thumb: { cy: 70, h: 150, t: 0 } },
   { id: 'dragon', name: 'Baby Dragon', short: 'Baby Dragon',
     tag: '', blurb: '',
-    build: buildDragon, duration: 6, price: 5, plateHeight: 112, demoHeight: 90, thumb: { cy: 52, h: 120, t: 0 } },
+    build: buildDragon, duration: 6, price: 3, plateHeight: 112, demoHeight: 90, thumb: { cy: 52, h: 120, t: 0 } },
 ];
